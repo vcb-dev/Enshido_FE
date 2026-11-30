@@ -1,4 +1,5 @@
 import type { StoneSpecsPayload } from '../intake/StoneSpecsFields'
+import type { Model3dVariant } from '../intake/model3dVariants'
 import { apiFetch } from './auth'
 import type { OrderImage, ProductionRequestType, ProductionStatus } from './productionOrders'
 
@@ -97,6 +98,8 @@ export type IntakeOrder = {
   /** null = chưa duyệt; false = cần 3D; true = đã có khuôn. */
   hasMold: boolean | null
   model3dUrl: string | null
+  /** Bước File 3D: mỗi size / kích thước một file 3D (đơn cũ: mảng rỗng). */
+  model3dVariants?: Model3dVariant[]
   productWeightGram: string | null
   /** Đá theo file 3D (cả đơn); 0 viên = không có đá. */
   stoneCount3d?: number | null
@@ -283,7 +286,8 @@ export function attachIntakeModel3dApi(
   payload: {
     model3dUrl: string
     images: OrderImage[]
-  } & StoneSpecsPayload,
+    variants: Model3dVariant[]
+  },
 ) {
   return apiFetch<IntakeOrder>(`/intake-orders/${id}/model-3d`, {
     method: 'POST',

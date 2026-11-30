@@ -71,6 +71,8 @@ type TicketModel = {
   materials: TicketMaterials
   entries: StageEntry[]
   note: string | null
+  /** Size thủ kho ghi cho phiếu con; phiếu mẹ thì null. */
+  sizeLabel: string | null
   outcome: { label: string; at: string | null; by: string | null } | null
 }
 
@@ -136,6 +138,7 @@ function toModel(order: ProductionOrderDetail, no: number | null): TicketModel |
       materials: ticket.materials,
       entries,
       note: null,
+      sizeLabel: null,
       outcome: ticket.state === 'DEFECT'
         ? { label: 'Lỗi', at: last?.confirmedAt ?? last?.returnedAt ?? null, by: last?.confirmedByName ?? last?.returnedByName ?? null }
         : null,
@@ -158,6 +161,7 @@ function toModel(order: ProductionOrderDetail, no: number | null): TicketModel |
     materials: ticket.materials,
     entries: order.stages.filter((entry) => entry.subTicketId === ticket.id),
     note: ticket.note,
+    sizeLabel: ticket.sizeLabel ?? null,
     outcome: ticket.outcome
       ? {
           label: ticket.outcome === 'DEFECT' ? 'Lỗi' : 'Hoàn thiện',
@@ -659,7 +663,7 @@ function ProductCard({ order, model }: { order: ProductionOrderDetail; model: Ti
             label: 'Ngày cần trả',
             value: order.dueDate ? formatStockedDate(order.dueDate) : null,
           },
-          { label: 'Size', value: order.sizeLabel },
+          { label: 'Size', value: model.sizeLabel ?? order.sizeLabel },
           { label: 'Kích thước', value: order.size },
           { label: 'Chất liệu', value: order.mainMaterial },
           { label: 'Màu xi', value: order.platingColor },

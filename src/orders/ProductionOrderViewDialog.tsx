@@ -4,7 +4,6 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
-  Link,
   Stack,
   Typography,
 } from '@mui/material'
@@ -20,6 +19,7 @@ import { formatCutRest, formatIntakeGram } from '../intake/intakeDisplay'
 import { IntakeImageThumbs } from '../intake/IntakeImageThumbs'
 import { formatDateShort, STATUS_META } from './catalog'
 import { RequestTypeChip, StatusChip } from './OrderChips'
+import { Model3dVariantsList } from '../intake/Model3dVariantsList'
 
 function optionalDimension(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
@@ -190,18 +190,7 @@ function HeaderBlock({ order }: { order: ProductionOrderRow | ProductionOrderDet
           Mã sản phẩm: {order.trackingCode}
         </Typography>
       ) : null}
-      {order.model3dUrl?.trim() ? (
-        <Typography variant="body2">
-          <strong>Link file 3D:</strong>{' '}
-          {/^https?:\/\//i.test(order.model3dUrl.trim()) ? (
-            <Link href={order.model3dUrl.trim()} target="_blank" rel="noreferrer">
-              {order.model3dUrl.trim()}
-            </Link>
-          ) : (
-            order.model3dUrl.trim()
-          )}
-        </Typography>
-      ) : null}
+      <Model3dVariantsList variants={order.model3dVariants} model3dUrl={order.model3dUrl} />
       {order.description?.trim() ? (
         <Typography variant="body2">{order.description}</Typography>
       ) : null}

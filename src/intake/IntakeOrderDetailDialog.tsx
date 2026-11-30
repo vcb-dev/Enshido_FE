@@ -5,7 +5,6 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
-  Link,
   Stack,
   Typography,
 } from '@mui/material'
@@ -19,6 +18,7 @@ import { IntakeImageThumbs } from './IntakeImageThumbs'
 import { IntakeOrderStatusChips } from './IntakeStatusChip'
 import { RequestTypeChip } from '../orders/OrderChips'
 import { formatDate, formatDateTime } from '../orders/catalog'
+import { Model3dVariantsList } from './Model3dVariantsList'
 
 type IntakeOrderDetailDialogProps = {
   order: IntakeOrder | null
@@ -94,18 +94,7 @@ export function IntakeOrderDetailDialog({
                   <strong>Yêu cầu khác:</strong> {order.description}
                 </Typography>
               ) : null}
-              {order.model3dUrl?.trim() ? (
-                <Typography variant="body2">
-                  <strong>Link file 3D:</strong>{' '}
-                  {/^https?:\/\//i.test(order.model3dUrl.trim()) ? (
-                    <Link href={order.model3dUrl.trim()} target="_blank" rel="noreferrer">
-                      {order.model3dUrl.trim()}
-                    </Link>
-                  ) : (
-                    order.model3dUrl.trim()
-                  )}
-                </Typography>
-              ) : null}
+              <Model3dVariantsList variants={order.model3dVariants} model3dUrl={order.model3dUrl} />
             </Stack>
 
             {order.status === 'REJECTED' ? (

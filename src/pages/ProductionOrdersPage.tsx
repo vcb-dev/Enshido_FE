@@ -23,6 +23,7 @@ import { RejectIntakeDialog } from '../intake/RejectIntakeDialog'
 import { IntakeModel3dDialog } from '../intake/IntakeModel3dDialog'
 import { IntakeProductSpecsDialog } from '../intake/IntakeProductSpecsDialog'
 import type { StoneSpecsPayload } from '../intake/StoneSpecsFields'
+import type { Model3dVariant } from '../intake/model3dVariants'
 import { IntakeWaxWeightDialog } from '../intake/IntakeWaxWeightDialog'
 import {
   intakeCanEditWaxWeight,
@@ -420,7 +421,8 @@ export function ProductionOrdersPage() {
       id: string
       model3dUrl: string
       images: OrderImage[]
-    } & StoneSpecsPayload) => attachIntakeModel3dApi(id, payload),
+      variants: Model3dVariant[]
+    }) => attachIntakeModel3dApi(id, payload),
     onSuccess: (order) => {
       setModel3dTarget(null)
       afterIntakeModel3dAttached(queryClient, order)
