@@ -9,6 +9,7 @@ import {
   warehousePath,
   type WarehouseDef,
 } from '../warehouses/catalog'
+import { AuditExportButton } from '../warehouses/AuditExportButton'
 
 export function WarehousesPage() {
   const { user } = useAuth()
@@ -59,6 +60,7 @@ export function WarehousesPage() {
       <PageHeader
         title="Kho"
         subtitle="Kho NVL chính, Kho BTP, Kho NVL tiêu hao và Kho thành phẩm (tồn / nhập / xuất)."
+        actions={<AuditExportButton />}
       />
 
       <DataTable

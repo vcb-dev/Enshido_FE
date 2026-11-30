@@ -113,6 +113,7 @@ import {
   uniqueFilterOptions,
 } from '../warehouses/stockFilters'
 import { WarehousePeriodBar } from '../warehouses/WarehousePeriodBar'
+import { AuditExportButton } from '../warehouses/AuditExportButton'
 import { useWarehousePeriod } from '../warehouses/warehousePeriod'
 
 const LEGACY_BINS = new Set(['bac', 'da'])
@@ -200,7 +201,15 @@ export function WarehouseDetailPage() {
         title={title}
         subtitle={subtitle}
         compactSubtitle
-        actions={showPeriod ? <WarehousePeriodBar /> : undefined}
+        actions={
+          <Stack
+            direction="row"
+            sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1, justifyContent: { sm: 'flex-end' } }}
+          >
+            {showPeriod ? <WarehousePeriodBar /> : null}
+            <AuditExportButton />
+          </Stack>
+        }
         breadcrumbs={
           <Breadcrumbs>
             <Link component={RouterLink} to="/warehouses" underline="hover" color="inherit">

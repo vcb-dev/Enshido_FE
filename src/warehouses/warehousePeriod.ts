@@ -40,6 +40,20 @@ export function periodMonth(period: WarehousePeriod) {
   return full.from === period.from && full.to === period.to ? month : ''
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Ngày YYYY-MM-DD cộng / trừ số ngày. */
+export function shiftDay(day: string, delta: number) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + delta * DAY_MS).toISOString().slice(0, 10)
+}
+
+/** Tuần chứa ngày `day`: thứ Hai → Chủ nhật. */
+export function weekPeriod(day: string): WarehousePeriod {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay() // 0 = Chủ nhật
+  const from = shiftDay(day, weekday === 0 ? -6 : 1 - weekday)
+  return { from, to: shiftDay(from, 6) }
+}
+
 export function currentMonthPeriod() {
   return monthPeriod(vnToday().slice(0, 7))
 }
