@@ -776,7 +776,6 @@ function FinishedGoodsOutboundTable() {
         open={formOpen}
         shipment={formShipment}
         stock={stockItems}
-        customers={lookups.data?.customers ?? []}
         paymentMethods={lookups.data?.paymentMethods ?? []}
         initialOrderCodes={creating?.orderCodes}
         saving={save.isPending || (dialog.open && dialog.kind !== 'create' && editing.isFetching)}
@@ -809,7 +808,7 @@ function flattenShipments(items: ShipmentListRow[]): OutboundMoveRow[] {
       amount: line.amount,
       note: line.note ?? shipment.note,
       issuedBy: shipment.createdByName,
-      receivedBy: shipment.customerName,
+      receivedBy: shipment.receiverName || shipment.customerName,
       autoIssued: Boolean(shipment.autoIssued),
       pendingApproval: shipment.pendingApproval,
       approved: shipment.approvedAt != null,

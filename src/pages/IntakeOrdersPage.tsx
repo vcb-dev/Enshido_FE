@@ -45,7 +45,7 @@ import { IntakeImageThumbs } from '../intake/IntakeImageThumbs'
 import { IntakeOrderDetailDialog } from '../intake/IntakeOrderDetailDialog'
 import { ConfirmDeleteDialog } from '../warehouses/ConfirmDeleteDialog'
 import { useAuth } from '../auth/AuthContext'
-import { can, isCustomerOnly, Permission } from '../auth/permissions'
+import { can, isCustomerOnly, Permission, type PermissionUser } from '../auth/permissions'
 import { useCrudDialog } from '../hooks/useCrudDialog'
 import { useOperatorName } from '../hooks/useOperatorName'
 import { useTableParams } from '../hooks/useTableParams'
@@ -97,8 +97,10 @@ const STATUS_FILTER_OPTIONS = INTAKE_STATUSES.flatMap((status) =>
     : [{ id: status, name: INTAKE_STATUS_META[status].label }],
 )
 
-/** Mọi đơn tạo mới đều là hàng của VCB — ô khách hàng chỉ để xem. */
-const CUSTOMER_NAME = 'VCB'
+/** Khách của đơn tạo mới: tài khoản Khách VPC là VPC, còn lại VCB — server tự gán, ô chỉ để xem. */
+function defaultCustomerName(user: PermissionUser | null | undefined) {
+  return isCustomerOnly(user) && can(user, Permission.CUSTOMER_VPC) ? 'VPC' : 'VCB'
+}
 
 /** Khối field có viền trong hộp thoại tạo / sửa đơn, gom nhóm cho dễ đọc. */
 function FormSection({ title, children }: { title?: string; children: ReactNode }) {
@@ -553,6 +555,7 @@ function IntakeOrderFormDialog({
   onSave: (payload: UpsertIntakeOrderPayload) => void | Promise<unknown>
 }) {
   const form = useAppForm<FormValues>({ defaultValues: EMPTY })
+  const { user } = useAuth()
   const [uploadingDetail, setUploadingDetail] = useState(false)
   const onDetailUploading = useCallback((busy: boolean) => setUploadingDetail(busy), [])
 
@@ -743,8 +746,8 @@ function IntakeOrderFormDialog({
       <FormSection title="Khách hàng">
         <FormRow columns={3}>
           <FormTextField<FormValues> name="customerCode" label="Mã của khách" clearable />
-          {/* Khách cố định VCB, server tự gán — không để trong form để khỏi lưu theo giá trị cũ. */}
-          <TextInput label="Khách hàng" value={row?.customerName?.trim() || CUSTOMER_NAME} readOnly />
+          {/* Khách VCB / VPC theo tài khoản tạo đơn, server tự gán — không để trong form để khỏi lưu theo giá trị cũ. */}
+          <TextInput label="Khách hàng" value={row?.customerName?.trim() || defaultCustomerName(user)} readOnly />
           <FormTextField<FormValues> name="placedBy" label="Người đặt đơn" required clearable />
         </FormRow>
       </FormSection>

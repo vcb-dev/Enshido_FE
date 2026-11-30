@@ -209,9 +209,10 @@ export function ShipmentDetailPage() {
       ) : null}
 
       <Paper sx={{ p: { xs: 1.5, md: 2 } }}>
-        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' } }}>
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(5, minmax(0, 1fr))' } }}>
           <Field label="Ngày xuất" value={formatStockedDate(shipment.shippedAt)} />
           <Field label="Khách hàng" value={shipment.customerName} />
+          <Field label="Người nhận hàng" value={shipment.receiverName} />
           <Field label="Hình thức thanh toán" value={shipment.paymentMethod} />
           <Field label="Ghi chú" value={shipment.note} />
         </Box>
@@ -308,7 +309,6 @@ export function ShipmentDetailPage() {
         open={editing}
         shipment={shipment}
         stock={stock.data?.items ?? []}
-        customers={lookups.data?.customers ?? []}
         paymentMethods={lookups.data?.paymentMethods ?? []}
         saving={update.isPending}
         onClose={() => setEditing(false)}
