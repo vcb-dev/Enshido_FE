@@ -326,6 +326,7 @@ function FinishedGoodsStockTable() {
         ? updateFinishedGoodsReceiptApi(input.id, input.payload)
         : createFinishedGoodsReceiptApi(input.payload),
     onMutate: (input) => {
+      if (isManualNewEntry(input)) return { previous: undefined }
       dialog.close()
       toast.success(input.id ? 'Đã cập nhật thành phẩm' : 'Đã nhập thành phẩm vào kho')
       if (!input.id) table.setPage(1)
@@ -333,6 +334,11 @@ function FinishedGoodsStockTable() {
       return { previous }
     },
     onSuccess: (_data, input) => {
+      if (isManualNewEntry(input)) {
+        dialog.close()
+        toast.success('Đã nhập thành phẩm vào kho')
+        table.setPage(1)
+      }
       refreshFinishedGoodsQueries(queryClient, { refetch: !input.id })
     },
     onError: (error: Error, _input, ctx) => {
@@ -507,12 +513,17 @@ function FinishedGoodsInboundTable() {
         ? updateFinishedGoodsReceiptApi(input.id, input.payload)
         : createFinishedGoodsReceiptApi(input.payload),
     onMutate: (input) => {
+      if (isManualNewEntry(input)) return { previous: undefined }
       dialog.close()
       toast.success(input.id ? 'Đã cập nhật phiếu nhập' : 'Đã nhập thành phẩm vào kho')
       const previous = patchFinishedGoodsCaches(queryClient, input)
       return { previous }
     },
     onSuccess: (_data, input) => {
+      if (isManualNewEntry(input)) {
+        dialog.close()
+        toast.success('Đã nhập thành phẩm vào kho')
+      }
       refreshFinishedGoodsQueries(queryClient, { refetch: !input.id })
     },
     onError: (error: Error, _input, ctx) => {
@@ -852,6 +863,14 @@ function refreshFinishedGoodsQueries(queryClient: QueryClient, { refetch }: { re
       ['finished-product-options'],
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType })),
   )
+}
+
+/**
+ * Nhập mới tay trên Tồn (không chọn thành phẩm có sẵn): chờ server rồi mới đóng hộp thoại. Server
+ * có thể chặn — vd mã trùng đơn hàng đang có — khi đó form và ảnh đã chụp vẫn còn để sửa.
+ */
+function isManualNewEntry(input: { id?: string; payload: UpsertReceiptPayload }) {
+  return !input.id && !input.payload.orderCode?.trim()
 }
 
 function patchFinishedGoodsCaches(
