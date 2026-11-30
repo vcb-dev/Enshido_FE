@@ -63,6 +63,9 @@ function pickLabel(info: OrderStockInfo | undefined, orderCode: string) {
   return info?.intakeCode?.trim() || info?.stockCode || orderCode
 }
 
+/** Hình thức thanh toán điền sẵn trên phiếu xuất (tiền mặt / chuyển khoản). */
+const DEFAULT_PAYMENT_METHOD = 'TM/CK'
+
 type FormValues = {
   shippedAt: string
   customerName: string
@@ -172,7 +175,7 @@ export function ShipmentFormDialog({
             customerName: (SHIPMENT_CUSTOMERS as readonly string[]).includes(shipment.customerName)
               ? shipment.customerName
               : '',
-            paymentMethod: shipment.paymentMethod ?? '',
+            paymentMethod: shipment.paymentMethod || DEFAULT_PAYMENT_METHOD,
             note: shipment.note ?? '',
             lines: shipment.lines.map((line) => ({
               orderCode: line.orderCode,
@@ -189,7 +192,8 @@ export function ShipmentFormDialog({
         : {
             shippedAt: todayYmd(),
             customerName: '',
-            paymentMethod: '',
+            // Hình thức thanh toán mặc định TM/CK (tiền mặt / chuyển khoản) — 2026-11-30.
+            paymentMethod: DEFAULT_PAYMENT_METHOD,
             note: '',
             lines: initialCodes.length
               ? initialCodes.map((code) => lineFromStock(code, stock))
