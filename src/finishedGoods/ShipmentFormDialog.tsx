@@ -2,13 +2,20 @@ import { useEffect, useMemo } from 'react'
 import { Alert, Box, Button, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material'
 import { useFieldArray, useWatch } from 'react-hook-form'
 import { useAppForm } from '../components/ui/form/useAppForm'
-import type { FinishedGoodsStockRow, ShipmentDetail, ShipmentPayload } from '../api/finishedGoods'
+import {
+  SHIPMENT_CUSTOMERS,
+  type FinishedGoodsStockRow,
+  type ShipmentCustomer,
+  type ShipmentDetail,
+  type ShipmentPayload,
+} from '../api/finishedGoods'
 import { formatMoney } from '../api/inventory'
 import {
   CrudDialogShell,
   FormMoneyField,
   FormRow,
   FormSearchSelect,
+  FormSelect,
   FormTextField,
   TextInput,
   TrashIcon,
@@ -43,7 +50,13 @@ type OrderStockInfo = {
   stockCode: string | null
   /** Mã đơn hàng DH…; null = đơn tạo tay / tồn đầu kỳ. */
   intakeCode: string | null
+  /** Khách gợi ý theo đơn (VCB / VPC / Khách lẻ). */
+  customerSource: ShipmentCustomer | null
+  /** Người đặt đơn — Người nhận hàng trên phiếu. */
+  placedBy: string | null
 }
+
+const CUSTOMER_OPTIONS = SHIPMENT_CUSTOMERS.map((value) => ({ value, label: value }))
 
 /** Nhãn chọn hàng trên phiếu xuất: mã đơn hàng DH…, không có thì Mã SX, cuối cùng là mã lệnh. */
 function pickLabel(info: OrderStockInfo | undefined, orderCode: string) {
@@ -125,7 +138,6 @@ export function ShipmentFormDialog({
   open,
   shipment,
   stock,
-  customers,
   paymentMethods,
   initialOrderCodes,
   saving,
@@ -136,7 +148,6 @@ export function ShipmentFormDialog({
   /** `null` = lập phiếu mới. */
   shipment: ShipmentDetail | null
   stock: FinishedGoodsStockRow[]
-  customers: string[]
   paymentMethods: string[]
   /** Đơn chọn sẵn (mã lệnh) — mỗi đơn một dòng, vd tick nhiều đơn ở tab Tồn rồi bấm Xuất. */
   initialOrderCodes?: string[]
@@ -157,7 +168,10 @@ export function ShipmentFormDialog({
       shipment
         ? {
             shippedAt: shipment.shippedAt,
-            customerName: shipment.customerName,
+            // Phiếu cũ ghi tên người ở ô khách thì bắt chọn lại một trong ba nhóm.
+            customerName: (SHIPMENT_CUSTOMERS as readonly string[]).includes(shipment.customerName)
+              ? shipment.customerName
+              : '',
             paymentMethod: shipment.paymentMethod ?? '',
             note: shipment.note ?? '',
             lines: shipment.lines.map((line) => ({
@@ -213,6 +227,8 @@ export function ShipmentFormDialog({
         customerCode: row.customerCode,
         stockCode: row.sxCode ?? (row.model3dCode?.trim() || null),
         intakeCode: row.intakeCode,
+        customerSource: row.customerSource ?? null,
+        placedBy: row.placedBy ?? null,
       })
     }
     for (const line of shipment?.lines ?? []) {
@@ -228,6 +244,8 @@ export function ShipmentFormDialog({
         customerCode: current?.customerCode ?? line.customerCode,
         stockCode: current?.stockCode ?? null,
         intakeCode: current?.intakeCode ?? line.intakeCode,
+        customerSource: current?.customerSource ?? null,
+        placedBy: current?.placedBy ?? line.placedBy ?? null,
       })
     }
     return map
@@ -273,6 +291,20 @@ export function ShipmentFormDialog({
   }
 
   const watched = useWatch({ control: form.control, name: 'lines' })
+
+  /** Người nhận hàng = người đặt các đơn đang chọn (không lặp). */
+  const receiverName = Array.from(
+    new Set((watched ?? []).map((line) => (line.orderCode ? available.get(line.orderCode)?.placedBy : null)).filter(Boolean)),
+  ).join(', ')
+
+  // Phiếu mới: Khách hàng chưa chọn thì điền theo đơn đầu tiên đoán được (VPC / VCB…); người lập đổi được.
+  const suggestedCustomer = (watched ?? [])
+    .map((line) => (line.orderCode ? available.get(line.orderCode)?.customerSource : null))
+    .find(Boolean)
+  useEffect(() => {
+    if (!open || shipment || !suggestedCustomer || form.getValues('customerName')) return
+    form.setValue('customerName', suggestedCustomer, { shouldDirty: true })
+  }, [open, shipment, suggestedCustomer, form])
   /** TL hệ thống tự tính (chỉ); null = đơn chưa có TL sau Xi, người lập nhập tay. */
   const autoWeight = (line: LineValues | undefined) =>
     line?.orderCode ? gramOf(available.get(line.orderCode)?.netWeightPerUnit, Number(line.qty) || 0) : null
@@ -313,7 +345,7 @@ export function ShipmentFormDialog({
     if (overStock.length) return
     onSave({
       shippedAt: shipment?.shippedAt ?? todayYmd(),
-      customerName: values.customerName.trim(),
+      customerName: values.customerName,
       paymentMethod: values.paymentMethod.trim() || undefined,
       note: values.note.trim() || undefined,
       lines: values.lines.map((line) => ({
@@ -481,8 +513,20 @@ export function ShipmentFormDialog({
         + Thêm dòng
       </Button>
 
-      <FormRow columns={3}>
-        <FormFreeSoloField<FormValues> name="customerName" label="Khách hàng" required options={customers} />
+      <FormRow columns={4}>
+        <FormSelect<FormValues>
+          name="customerName"
+          label="Khách hàng"
+          required
+          options={CUSTOMER_OPTIONS}
+          placeholder="VCB / VPC / Khách lẻ"
+        />
+        <TextInput
+          label="Người nhận hàng"
+          value={receiverName || '—'}
+          readOnly
+          helperText="Người đặt đơn"
+        />
         <FormFreeSoloField<FormValues>
           name="paymentMethod"
           label="Hình thức thanh toán"

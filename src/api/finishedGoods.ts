@@ -24,6 +24,10 @@ export type FinishedGoodsReceiptRow = {
   note: string | null
 }
 
+/** Khách hàng trên phiếu xuất thành phẩm chỉ chọn một trong ba nhóm. */
+export const SHIPMENT_CUSTOMERS = ['VCB', 'VPC', 'Khách lẻ'] as const
+export type ShipmentCustomer = (typeof SHIPMENT_CUSTOMERS)[number]
+
 export type FinishedGoodsStockRow = {
   id: string
   orderCode: string
@@ -35,6 +39,10 @@ export type FinishedGoodsStockRow = {
   sxCode: string | null
   /** Mã của khách trên đơn — điền sẵn vào dòng phiếu xuất. */
   customerCode: string | null
+  /** Khách gợi ý khi lập phiếu xuất; null = hàng nhập tay, không đoán được. */
+  customerSource?: ShipmentCustomer | null
+  /** Người đặt đơn — Người nhận hàng trên phiếu xuất; null = hàng nhập tay trên Tồn. */
+  placedBy?: string | null
   description: string
   requestType: ProductionRequestType
   qtyUnit: string | null
@@ -123,6 +131,8 @@ export type ShipmentListRow = {
   code: string
   shippedAt: string
   customerName: string
+  /** Người đặt các đơn trên phiếu; null = phiếu tự tạo / hàng nhập tay. */
+  receiverName?: string | null
   paymentMethod: string | null
   note: string | null
   orderCodes: string[]
@@ -152,6 +162,8 @@ export type ShipmentLine = {
   /** Mã khách tự đặt cho sản phẩm (cột "Mã của khách" trên lệnh). */
   customerCode: string | null
   orderCustomerName: string | null
+  /** Người đặt đơn của dòng này. */
+  placedBy?: string | null
   imageUrl: string | null
   qty: number
   netWeightPerUnit: string | null
@@ -173,7 +185,10 @@ export type ShipmentLine = {
 export type ShipmentDetail = {
   code: string
   shippedAt: string
+  /** VCB / VPC / Khách lẻ (phiếu tự tạo khi lên đơn là "—"). */
   customerName: string
+  /** Người nhận hàng = người đặt các đơn trên phiếu. */
+  receiverName?: string | null
   paymentMethod: string | null
   note: string | null
   autoIssued?: boolean
