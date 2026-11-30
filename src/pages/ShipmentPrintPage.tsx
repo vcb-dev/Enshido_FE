@@ -15,7 +15,7 @@ type Paper = 'A5' | 'A4'
 const PAPER_WIDTH: Record<Paper, string> = { A5: '210mm', A4: '297mm' }
 
 /**
- * Phiếu xuất kho thành phẩm in theo mẫu 02-VT, giữ các cột tiền của hoá đơn xưởng. Chỉ in khi mọi
+ * Phiếu xuất kho thành phẩm in theo mẫu 01-TT, giữ các cột tiền của hoá đơn xưởng. Chỉ in khi mọi
  * dòng đã đủ TL, đơn giá NL, tiền công, tiền đá (`printable`; chi phí khác không bắt buộc).
  */
 export function ShipmentPrintPage() {
@@ -135,7 +135,7 @@ export function ShipmentPrintPage() {
 
 const right: CSSProperties = { textAlign: 'right', whiteSpace: 'nowrap' }
 
-/** Thông tin công ty in trên đầu phiếu xuất kho (mẫu 02-VT). */
+/** Thông tin công ty in trên đầu phiếu xuất kho (mẫu 01-TT). */
 const COMPANY = {
   name: 'CÔNG TY TNHH THỦ CÔNG MỸ NGHỆ ENSHIDO',
   taxCode: '0111483680',
@@ -171,11 +171,11 @@ function ShipmentSheet({ shipment }: { shipment: ShipmentDetail }) {
           </div>
         </Box>
         <Box sx={{ textAlign: 'center', flex: '0 0 auto', maxWidth: '42%' }}>
-          <div style={{ fontWeight: 700 }}>Mẫu số 02-VT</div>
+          <div style={{ fontWeight: 700 }}>Mẫu số 01-TT</div>
           <i>
-            (Kèm theo Thông tư số 99/2025/TT-BTC
+            (Ban hành theo Thông tư 133/2016/TT-BTC
             <br />
-            ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)
+            ngày 26/08/2016 của Bộ Tài Chính)
           </i>
         </Box>
       </Box>
