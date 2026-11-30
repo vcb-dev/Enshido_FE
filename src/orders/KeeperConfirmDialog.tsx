@@ -18,7 +18,7 @@ import type { StageEntry } from '../api/productionOrders'
 import { formatCt, formatQty } from '../api/inventory'
 import { isGoldMetal, type OrderMetalType, recoveredMaterialName } from '../api/intakeOrders'
 import { defectScopeText, formatDateShort, SILVER_LOSS_LIMITS, STAGE_LABEL } from './catalog'
-import { stone3dMismatch, stoneReturnPreview } from './stoneReturn'
+import { stone3dMismatch, stone3dShare, stoneReturnPreview } from './stoneReturn'
 import { Stone3dMismatchAlert } from './Stone3dMismatchAlert'
 import { stoneConfirmCheck } from './stoneConfirmCheck'
 import { KcsImages } from './KcsImages'
@@ -40,6 +40,7 @@ export function KeeperConfirmDialog({
   skipsStone = false,
   metalType,
   stone3dWeight = null,
+  orderQty,
   saving,
   onClose,
   onConfirm,
@@ -50,8 +51,10 @@ export function KeeperConfirmDialog({
   skipsStone?: boolean
   /** Kim loại của đơn — đơn vàng nhập thu hồi vào mã vàng đúng tuổi. */
   metalType: OrderMetalType | null | undefined
-  /** Tổng TL đá 3D của đơn (g) — có thì mốc hao Vào đá (`entry.stoneWeight`) lấy theo 3D. */
+  /** Tổng TL đá 3D của đơn (g) — chỉ để cảnh báo lệch; mốc hao Vào đá lấy đá thực tế. */
   stone3dWeight?: string | null
+  /** SL đơn — chia TL đá 3D theo SL giao của khâu. */
+  orderQty: number
   saving: boolean
   onClose: () => void
   onConfirm: (entry: StageEntry) => void
@@ -99,10 +102,17 @@ export function KeeperConfirmDialog({
   const stoneUsed = entry && entry.stonesIn != null ? entry.stonesIn - (entry.returnedStoneCount ?? 0) : null
   // Đối chiếu TL sau Vào đá với đá thực tế (gói cấp − gói thừa) — lộ ra gói thừa ghi sai / cân sai.
   const stoneCheck = stoneConfirmCheck(entry)
-  // Mốc hao lấy TL đá 3D mà lệch xa đá thực tế → hao hụt dòng trên ra âm / ảo (vd. DH087 A094-3).
+  // TL đá 3D (chia theo SL giao) lệch xa đá thực tế → nhắc rà lại file 3D hoặc gói đá thừa.
   const stone3dWarning =
-    stoneStage && Number(stone3dWeight ?? 0) > 0 && entry?.stoneWeight != null
-      ? stone3dMismatch(Number(entry.stoneWeight), stoneCheck?.stoneUsed ?? null)
+    stoneStage && entry
+      ? stone3dMismatch(
+          stone3dShare(
+            stone3dWeight != null ? Number(stone3dWeight) : null,
+            orderQty,
+            entry.handedQty ?? orderQty,
+          ),
+          stoneCheck?.stoneUsed ?? null,
+        )
       : null
 
   return (

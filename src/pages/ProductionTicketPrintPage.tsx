@@ -12,7 +12,8 @@ import {
   type ProductionOrderDetail,
   type SubTicket,
 } from '../api/productionOrders'
-import { formatQty } from '../api/inventory'
+import { formatCt, formatQty } from '../api/inventory'
+import { variantForSize, variantLabel } from '../intake/model3dVariants'
 import { PrintSheetSkeleton } from '../components/ui'
 import { cloudinaryFit } from '../api/uploads'
 import {
@@ -480,7 +481,10 @@ function Ticket({
     ? `Phiếu con của đơn ${order.code} (${order.qty} sp)`
     : order.subTickets.length
       ? `Phiếu con: ${order.subTickets
-          .map((ticket) => `${ticket.code} (${ticket.qty} sp${ticket.note?.trim() ? ` · ${ticket.note.trim()}` : ''})`)
+          .map(
+            (ticket) =>
+              `${ticket.code} (${ticket.qty} sp${ticket.sizeLabel?.trim() ? ` · ${ticket.sizeLabel.trim()}` : ''}${ticket.note?.trim() ? ` · ${ticket.note.trim()}` : ''})`,
+          )
           .join(', ')}`
       : ''
   // Ghi chú thủ kho gõ lúc chia phiếu con (vd "size 5") — in đậm để thợ thấy ngay phiếu này làm gì.
@@ -505,6 +509,9 @@ function Ticket({
   const orderCode = order.intakeOrderCode?.trim() || null
   // Ảnh lúc lên đơn trước; đơn không có thì ảnh sản phẩm, rồi ảnh 3D. Không lấy ảnh cân / ảnh khâu.
   const pickImages = (kind: string) => order.images.filter((image) => image.kind === kind)
+  const sizeVariants = order.model3dVariants ?? []
+  const ticketSize = subTicket?.sizeLabel?.trim() || null
+  const ticketVariant = variantForSize(sizeVariants, ticketSize)
   const images = [pickImages('DETAIL'), pickImages('PRODUCT'), pickImages('MODEL_3D')]
     .find((list) => list.length > 0)
     ?.slice(0, 2) ?? []
@@ -617,10 +624,42 @@ function Ticket({
                 ))}
               </Box>
             </td>
-            <Label>Size</Label>
-            <Value>{order.sizeLabel}</Value>
-            <Label>Kích thước</Label>
-            <Value colSpan={SPAN_1}>{order.size}</Value>
+            {ticketSize ? (
+              // Phiếu con thủ kho đã ghi size: in đúng size của phiếu (kèm đá / 1 sp nếu khớp file 3D).
+              <>
+                <Label>Size</Label>
+                <td colSpan={SPAN_1 + 2}>
+                  <strong style={{ fontSize: '1.15em' }}>{ticketSize}</strong>
+                  {ticketVariant && (ticketVariant.stoneWeightPerPieceGram ?? 0) > 0
+                    ? ` · đá ${ticketVariant.stoneCountPerPiece ? `${ticketVariant.stoneCountPerPiece} viên · ` : ''}${formatCt(ticketVariant.stoneWeightPerPieceGram)}/sp`
+                    : ''}
+                </td>
+              </>
+            ) : sizeVariants.length > 1 ? (
+              // Nhiều file 3D theo size: gộp ô Size + Kích thước thành một dòng liệt kê (giữ phiếu một tờ).
+              <>
+                <Label>Size · KT</Label>
+                <td colSpan={SPAN_1 + 2} style={{ fontSize: '0.85em' }}>
+                  {sizeVariants
+                    .map((row) => {
+                      const weight = row.stoneWeightPerPieceGram ?? 0
+                      const stone =
+                        weight > 0
+                          ? ` (${row.stoneCountPerPiece ? `${row.stoneCountPerPiece} viên · ` : ''}${formatCt(weight)}/sp)`
+                          : ''
+                      return `${variantLabel(row)}: ${row.qty} sp${stone}`
+                    })
+                    .join('; ')}
+                </td>
+              </>
+            ) : (
+              <>
+                <Label>Size</Label>
+                <Value>{order.sizeLabel}</Value>
+                <Label>Kích thước</Label>
+                <Value colSpan={SPAN_1}>{order.size}</Value>
+              </>
+            )}
           </tr>
           <tr>
             <Label>Số lượng:</Label>

@@ -316,6 +316,7 @@ function intakeLiveFieldsChanged(prev: IntakeOrder, next: IntakeOrder) {
     prev.productionOrderCode !== next.productionOrderCode ||
     prev.hasMold !== next.hasMold ||
     prev.model3dUrl !== next.model3dUrl ||
+    JSON.stringify(prev.model3dVariants ?? []) !== JSON.stringify(next.model3dVariants ?? []) ||
     prev.productWeightGram !== next.productWeightGram ||
     prev.castingTreeWeightGram !== next.castingTreeWeightGram ||
     prev.waxCheckedWeightGram !== next.waxCheckedWeightGram ||

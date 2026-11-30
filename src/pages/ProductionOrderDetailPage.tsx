@@ -1070,6 +1070,7 @@ export function ProductionOrderDetailPage() {
         skipsStone={skipsStone(order)}
         metalType={order.metalType}
         stone3dWeight={order.stoneWeight}
+        orderQty={order.qty}
         ticketCode={
           order.subTickets.find((ticket) => ticket.no === keeperTarget?.subTicketNo)?.code ?? order.code
         }

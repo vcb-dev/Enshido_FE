@@ -34,13 +34,14 @@ import { evenSplit } from './evenSplit'
 import { FormImageField } from './FormImageField'
 import { type StageWorker, workersForStage } from './stageWorkers'
 import { StoneEstimateNote } from './StoneEstimateNote'
+import { sizeOptionsOf, sizeSplitSuggestion } from '../intake/model3dVariants'
 import { STONE_PHOTO_LABEL, STONE_PHOTO_REQUIRED, stonePhotosPayload, useUploadingByKey } from './stonePhotos'
 
 // ---------------------------------------------------------------- Tạo / sửa phiếu con
 
-type TicketValues = { qty: string; note: string }
+type TicketValues = { qty: string; note: string; sizeLabel: string }
 
-type SplitRow = { qty: string; note: string }
+type SplitRow = { qty: string; note: string; sizeLabel: string }
 
 type SplitValues = { rows: SplitRow[] }
 
@@ -61,6 +62,13 @@ export function SplitSubTicketsDialog({
   const form = useAppForm<SplitValues>({ defaultValues: { rows: [] } })
   const { fields, replace } = useFieldArray({ control: form.control, name: 'rows' })
   const seeded = useRef(false)
+  // Gợi ý theo các dòng file 3D (mỗi size một phiếu); thủ kho sửa số lượng / size tuỳ ý.
+  const suggestion = useMemo(() => sizeSplitSuggestion(order), [order])
+  const sizeOptions = useMemo(() => sizeOptionsOf(order.model3dVariants), [order.model3dVariants])
+  const suggestedRows = (): SplitRow[] =>
+    suggestion
+      ? suggestion.map((row) => ({ qty: String(row.qty), note: '', sizeLabel: row.sizeLabel }))
+      : evenSplit(order.qty, 2).map((qty) => ({ qty: qty > 0 ? String(qty) : '', note: '', sizeLabel: '' }))
 
   useEffect(() => {
     if (!open) {
@@ -69,13 +77,14 @@ export function SplitSubTicketsDialog({
     }
     if (seeded.current) return
     seeded.current = true
-    form.reset({ rows: evenSplit(order.qty, 2).map((qty) => ({ qty: qty > 0 ? String(qty) : '', note: '' })) })
+    form.reset({ rows: suggestedRows() })
   }, [open, order.qty, form])
 
-  /** Thêm / xoá phiếu thì chia đều lại số lượng cho mọi phiếu (giữ ghi chú); người dùng chỉnh sau. */
+  /** Thêm / xoá phiếu thì chia đều lại số lượng cho mọi phiếu (giữ ghi chú + size); người dùng chỉnh sau. */
   const resplit = (next: SplitRow[]) =>
     evenSplit(order.qty, next.length).map((qty, index) => ({
       note: next[index].note,
+      sizeLabel: next[index].sizeLabel,
       qty: qty > 0 ? String(qty) : '',
     }))
 
@@ -84,6 +93,17 @@ export function SplitSubTicketsDialog({
   const invalidRow = rows.some((row) => !Number.isInteger(Number(row.qty)) || Number(row.qty) < 1)
   const invalidTotals = totalQty > order.qty
   const canSubmit = rows.length >= 2 && !invalidRow && !invalidTotals
+  /** Đối chiếu SL đã chia theo từng size với file 3D — chỉ nhắc, không chặn. */
+  const sizeTally = suggestion
+    ? suggestion.map((target) => {
+        const key = target.sizeLabel.trim().toLowerCase()
+        const done = rows
+          .filter((row) => (row.sizeLabel ?? '').trim().toLowerCase() === key)
+          .reduce((sum, row) => sum + Number(row.qty || 0), 0)
+        return { label: target.sizeLabel || '—', done, want: target.qty }
+      })
+    : []
+  const sizeListId = `split-sizes-${order.code}`
 
   return (
     <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
@@ -91,20 +111,40 @@ export function SplitSubTicketsDialog({
       <DialogForm
         form={form}
         onSubmit={(values) =>
-          onSave(values.rows.map((row) => ({ qty: Number(row.qty), note: row.note.trim() || undefined })))
+          onSave(
+            values.rows.map((row) => ({
+              qty: Number(row.qty),
+              note: row.note.trim() || undefined,
+              sizeLabel: row.sizeLabel.trim() || null,
+            })),
+          )
         }
       >
         <DialogContent sx={{ pt: '8px !important' }}>
           <Alert severity="info" sx={{ mb: 1.5 }}>
             Chia từ 2 phiếu trở lên. Một thợ làm cả đơn thì giao thẳng trên phiếu mẹ.
+            {suggestion ? (
+              <>
+                {' '}Đơn có nhiều file 3D theo size — đã gợi ý mỗi size một phiếu (
+                {suggestion.map((row) => `${row.sizeLabel || '—'} × ${row.qty}`).join(', ')}). Chia lại thế nào tuỳ thủ
+                kho, nhớ ghi Size cho từng phiếu.
+              </>
+            ) : null}
           </Alert>
+          {sizeOptions.length > 0 ? (
+            <datalist id={sizeListId}>
+              {sizeOptions.map((label) => (
+                <option key={label} value={label} />
+              ))}
+            </datalist>
+          ) : null}
           <Stack spacing={1}>
             {fields.map((field, index) => (
               <Box
                 key={field.id}
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: { xs: '1fr 1fr', sm: '72px 1fr 1.5fr auto' },
+                  gridTemplateColumns: { xs: '1fr 1fr', sm: '64px 1.2fr 0.8fr 1.4fr auto' },
                   gap: 1,
                   alignItems: 'start',
                   p: 1,
@@ -116,6 +156,13 @@ export function SplitSubTicketsDialog({
                 <Typography variant="body2" sx={{ fontWeight: 700, pt: 1.25 }}>
                   Phiếu {index + 1}
                 </Typography>
+                <FormTextField<SplitValues>
+                  name={`rows.${index}.sizeLabel`}
+                  size="small"
+                  label="Size"
+                  placeholder={sizeOptions[0] ?? 'VD: Size 10'}
+                  slotProps={{ htmlInput: { maxLength: 100, list: sizeOptions.length > 0 ? sizeListId : undefined } }}
+                />
                 <FormTextField<SplitValues>
                   name={`rows.${index}.qty`}
                   size="small"
@@ -146,14 +193,34 @@ export function SplitSubTicketsDialog({
               size="small"
               // Mỗi phiếu ít nhất 1 sp nên không thêm quá số lượng đơn.
               disabled={fields.length >= order.qty}
-              onClick={() => replace(resplit([...form.getValues('rows'), { qty: '', note: '' }]))}
+              onClick={() => replace(resplit([...form.getValues('rows'), { qty: '', note: '', sizeLabel: '' }]))}
             >
               Thêm phiếu
             </Button>
+            {suggestion ? (
+              <Button size="small" disabled={saving} onClick={() => replace(suggestedRows())}>
+                Chia lại theo size
+              </Button>
+            ) : null}
             <Typography variant="body2" color={invalidTotals ? 'error.main' : 'text.secondary'}>
               Đã chia {totalQty}/{order.qty} sp
             </Typography>
           </Stack>
+          {sizeTally.length > 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+              Theo size:{' '}
+              {sizeTally.map((row, index) => (
+                <Box
+                  key={row.label}
+                  component="span"
+                  sx={{ color: row.done === row.want ? 'success.main' : 'warning.main', fontWeight: 600 }}
+                >
+                  {index > 0 ? ' · ' : ''}
+                  {row.label} {row.done}/{row.want}
+                </Box>
+              ))}
+            </Typography>
+          ) : null}
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose} disabled={saving}>
@@ -193,7 +260,8 @@ export function SubTicketFormDialog({
   onExited: () => void
   onSave: (payload: SubTicketPayload) => void
 }) {
-  const form = useAppForm<TicketValues>({ defaultValues: { qty: '', note: '' } })
+  const form = useAppForm<TicketValues>({ defaultValues: { qty: '', note: '', sizeLabel: '' } })
+  const sizeOptions = useMemo(() => sizeOptionsOf(order.model3dVariants), [order.model3dVariants])
   const remaining = useMemo(() => remainingSplit(order, ticket?.id), [order, ticket])
   const locked = Boolean(ticket && ticket.entryCount > 0)
   const qtyValue = useWatch({ control: form.control, name: 'qty' })
@@ -231,11 +299,12 @@ export function SubTicketFormDialog({
     seeded.current = true
     form.reset(
       ticket
-        ? { qty: String(ticket.qty), note: ticket.note ?? '' }
+        ? { qty: String(ticket.qty), note: ticket.note ?? '', sizeLabel: ticket.sizeLabel ?? '' }
         : {
             // Gợi ý phần còn lại — chia phiếu cuối cùng không phải tự tính.
             qty: remaining.qty > 0 ? String(remaining.qty) : '',
             note: '',
+            sizeLabel: '',
           },
     )
   }, [open, ticket, remaining, form])
@@ -251,7 +320,7 @@ export function SubTicketFormDialog({
       titles={{ create: title, edit: title, view: title }}
       form={form}
       onSubmit={(values) =>
-        onSave({ qty: Number(values.qty), note: values.note.trim() })
+        onSave({ qty: Number(values.qty), note: values.note.trim(), sizeLabel: values.sizeLabel.trim() || null })
       }
       saving={saving}
       submitLabel={ticket ? 'Lưu' : 'Tạo phiếu'}
@@ -312,6 +381,19 @@ export function SubTicketFormDialog({
           }}
         />
       </FormRow>
+      <FormTextField<TicketValues>
+        name="sizeLabel"
+        label="Size"
+        helperText={sizeOptions.length > 0 ? `Size theo file 3D: ${sizeOptions.join(', ')}` : 'Phiếu thuộc size / kích thước nào'}
+        slotProps={{ htmlInput: { maxLength: 100, list: sizeOptions.length > 0 ? 'ticket-size-options' : undefined } }}
+      />
+      {sizeOptions.length > 0 ? (
+        <datalist id="ticket-size-options">
+          {sizeOptions.map((label) => (
+            <option key={label} value={label} />
+          ))}
+        </datalist>
+      ) : null}
       <FormTextField<TicketValues> name="note" label="Ghi chú" multiline minRows={2} maxRows={5} />
     </CrudDialogShell>
   )
@@ -416,7 +498,7 @@ export function AssignWorkerDialog({
 }: {
   open: boolean
   /** Đá ước tính + ảnh file 3D của đơn — hiện ở khâu Vào đá. */
-  order: Pick<ProductionOrderDetail, 'qty' | 'stoneCount' | 'stoneWeight' | 'model3dUrl' | 'images' | 'cut'>
+  order: Pick<ProductionOrderDetail, 'qty' | 'stoneCount' | 'stoneWeight' | 'model3dUrl' | 'model3dVariants' | 'images' | 'cut'>
   ticket: SubTicket | null
   stageOptions: StageCode[]
   workers: StageWorker[]
@@ -586,7 +668,7 @@ export function AssignWorkerDialog({
           />
         </FormRow>
       ) : null}
-      {stoneStage && ticket ? <StoneEstimateNote order={order} qty={ticket.availableQty} /> : null}
+      {stoneStage && ticket ? <StoneEstimateNote order={order} qty={ticket.availableQty} sizeLabel={ticket.sizeLabel} /> : null}
       {stoneStage ? (
         <Stack spacing={1.25}>
           <Box>

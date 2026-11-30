@@ -1,6 +1,7 @@
 import { apiFetch } from './auth'
 import type { StockSnapshot } from './inventory'
 import type { IntakeOrder, IntakeOrderStatus, OrderMetalType } from './intakeOrders'
+import type { Model3dVariant } from '../intake/model3dVariants'
 
 export type PreProductionStatus =
   | 'PENDING_APPROVAL'
@@ -80,6 +81,8 @@ export type ProductionOrderRow = {
   returnedQty: number
   model3dCode: string | null
   model3dUrl: string | null
+  /** Bước File 3D: mỗi size / kích thước một file 3D (đơn cũ: mảng rỗng). */
+  model3dVariants?: Model3dVariant[]
   leadTime: string | null
   trackingCode: string | null
   /** Mã SX ban đầu của phiếu đi qua luồng tạo đơn. */
@@ -380,6 +383,8 @@ export type SubTicket = {
   code: string
   qty: number
   note: string | null
+  /** Phiếu thuộc size / kích thước nào — thủ kho ghi lúc chia. Bản BE cũ không trả. */
+  sizeLabel?: string | null
   state: SubTicketState
   /** Đá thủ kho đã cấp (giữ chỗ) cho khâu Vào đá đang chờ thợ nhận. */
   heldStoneCount: number
@@ -694,7 +699,7 @@ export type CastingPayload = {
   returnedDate?: string | null
 }
 
-export type SubTicketPayload = { qty: number; note?: string }
+export type SubTicketPayload = { qty: number; note?: string; sizeLabel?: string | null }
 
 
 /** Một dòng ở màn "Phiếu của tôi". */

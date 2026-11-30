@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stone3dMismatch, stoneReturnPreview, stoneSetWeight } from './stoneReturn'
+import { stone3dMismatch, stone3dShare, stoneReturnPreview, stoneSetWeight } from './stoneReturn'
 
 describe('stoneReturnPreview — đá thừa theo cân gói', () => {
   it('quy viên thừa và SL xuất theo tỷ lệ TL', () => {
@@ -26,11 +26,8 @@ describe('stoneReturnPreview — đá thừa theo cân gói', () => {
   })
 })
 
-describe('stoneSetWeight — TL đá gắn khâu Vào đá', () => {
+describe('stoneSetWeight — TL đá gắn khâu Vào đá = đá thực tế giao', () => {
   const base = {
-    stone3dGram: null,
-    orderQty: 10,
-    handedQty: 5,
     handedGram: 2,
     allWeighed: true,
     returnedPackGram: 0.5,
@@ -38,27 +35,21 @@ describe('stoneSetWeight — TL đá gắn khâu Vào đá', () => {
     returnedCount: 0,
   }
 
-  it('đơn có TL đá 3D: luôn lấy TL đá 3D chia theo số hàng giao, kể cả khi đã cấp đá', () => {
-    expect(stoneSetWeight({ ...base, stone3dGram: 4 })).toEqual({ gram: 2, source: '3d' })
-    expect(stoneSetWeight({ ...base, stone3dGram: 4, returnedPackGram: 1.5 })).toEqual({ gram: 2, source: '3d' })
-  })
-
-  it('thợ trả lại hết đá (gói thừa = toàn bộ đá đang giữ) → 0, không lấy TL đá 3D', () => {
-    // Hàng lỗi chưa vào đá: cấp 10 ct = 2 g, gói thừa 10 ct — trước đây vẫn tính 2,85 ct theo 3D.
-    expect(stoneSetWeight({ ...base, stone3dGram: 4, returnedPackGram: 2 })).toEqual({ gram: 0, source: 'none' })
-    expect(stoneSetWeight({ ...base, returnedPackGram: 2 })).toEqual({ gram: 0, source: 'none' })
-  })
-
-  it('thợ trả hết túi giữa khâu → 0, không lấy TL đá 3D', () => {
-    expect(
-      stoneSetWeight({ ...base, stone3dGram: 4, handedGram: 0, returnedPackGram: 0, earlyReturnedGram: 2 }),
-    ).toEqual({ gram: 0, source: 'none' })
-  })
-
-  it('đơn không khai TL đá 3D (trống hoặc 0): TL đá cấp − gói thừa', () => {
-    expect(stoneSetWeight({ ...base, stone3dGram: 0 })).toEqual({ gram: 1.5, source: 'pack' })
+  it('mọi gói đều cân: TL đá cấp − gói thừa (không lấy TL đá 3D)', () => {
     expect(stoneSetWeight(base)).toEqual({ gram: 1.5, source: 'pack' })
+    expect(stoneSetWeight({ ...base, returnedPackGram: 1.25 })).toEqual({ gram: 0.75, source: 'pack' })
+  })
+
+  it('thợ trả lại hết đá (gói thừa = toàn bộ đá đang giữ) → 0', () => {
+    expect(stoneSetWeight({ ...base, returnedPackGram: 2 })).toEqual({ gram: 0, source: 'none' })
     expect(stoneSetWeight({ ...base, returnedPackGram: 5 })).toEqual({ gram: 0, source: 'none' })
+  })
+
+  it('thợ trả hết túi giữa khâu → 0', () => {
+    expect(stoneSetWeight({ ...base, handedGram: 0, returnedPackGram: 0, earlyReturnedGram: 2 })).toEqual({
+      gram: 0,
+      source: 'none',
+    })
   })
 
   it('dòng cấp cũ đếm viên: chia theo số viên gắn', () => {
@@ -67,12 +58,16 @@ describe('stoneSetWeight — TL đá gắn khâu Vào đá', () => {
     ).toEqual({ gram: 1.5, source: 'count' })
   })
 
-  it('khâu chưa cấp đá nào: dùng TL đá 3D chia theo số hàng giao', () => {
-    expect(stoneSetWeight({ ...base, handedGram: null, stone3dGram: 3 })).toEqual({ gram: 1.5, source: '3d' })
-  })
-
-  it('chưa cấp đá và không có 3D thì không có số', () => {
+  it('khâu chưa cấp đá nào thì không có số', () => {
     expect(stoneSetWeight({ ...base, handedGram: null })).toBeNull()
+  })
+})
+
+describe('stone3dShare — TL đá 3D chia theo SL giao', () => {
+  it('chia theo SL giao, không khai 3D thì null', () => {
+    expect(stone3dShare(4, 10, 5)).toBe(2)
+    expect(stone3dShare(0, 10, 5)).toBeNull()
+    expect(stone3dShare(null, 10, 5)).toBeNull()
   })
 })
 

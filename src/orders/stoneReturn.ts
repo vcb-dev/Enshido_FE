@@ -22,33 +22,26 @@ export function stoneReturnPreview(line: Pick<StoneLine, 'qty' | 'stoneCount' | 
 }
 
 /** Nguồn của TL đá gắn — hiện kèm số để QC biết hệ thống lấy từ đâu. */
-export type StoneSetSource = 'none' | '3d' | 'pack' | 'count' | 'handed'
+export type StoneSetSource = 'none' | 'pack' | 'count' | 'handed'
 
 export const STONE_SET_SOURCE_LABEL: Record<StoneSetSource, string> = {
   none: 'thợ trả lại hết đá — không tính đá',
-  '3d': 'theo TL đá 3D',
   pack: 'TL đá cấp − gói thừa',
   count: 'chia theo số viên gắn',
   handed: 'TL đá đã cấp',
 }
 
 /**
- * TL đá gắn lên BTP ở khâu Vào đá (g) — khớp thứ tự BE dùng khi QC nhận lại:
+ * TL đá gắn lên BTP ở khâu Vào đá (g) = đá thực tế giao — khớp thứ tự BE dùng khi QC nhận lại
+ * (2026-11-30, người dùng chốt: hao bạc Vào đá tính theo đá thực tế, không còn lấy TL đá 3D):
  * 0. Thợ không gắn viên đá nào — gói thừa QC cân bằng toàn bộ đá đang giữ, hoặc đã trả hết túi
- *    giữa khâu: 0, không lấy TL đá 3D (2026-11-19, người dùng chốt — hàng lỗi chưa vào đá trả đủ
- *    10 ct vẫn bị hao 0,57 g theo đá 3D);
- * 1. Đơn có TL đá 3D (> 0): TL đá 3D chia theo số hàng giao (2026-11-16, người dùng chốt: mốc hao
- *    hụt Vào đá = bạc vào khâu + TL đá 3D);
- * 2. Đơn không khai TL đá 3D mà mọi gói cấp đều cân: TL đá đã cấp − TL gói thừa QC cân;
- * 3. Dòng cấp cũ đếm viên: chia TL đã cấp theo số viên gắn / số viên đã cấp;
- * 4. Có TL đá đã cấp: nguyên TL đó.
- * Trả null khi không có số nào để tính.
+ *    giữa khâu: 0;
+ * 1. Mọi gói cấp đều cân: TL đá đã cấp − TL gói thừa QC cân;
+ * 2. Dòng cấp cũ đếm viên: chia TL đã cấp theo số viên gắn / số viên đã cấp;
+ * 3. Có TL đá đã cấp: nguyên TL đó.
+ * Trả null khi khâu chưa cấp đá nào.
  */
 export function stoneSetWeight(input: {
-  /** TL đá trên 3D của cả đơn (g). */
-  stone3dGram: number | null
-  orderQty: number
-  handedQty: number
   /** TL đá đã cấp cho khâu (g), đã trừ túi thợ trả giữa khâu; null = chưa cấp đá cân gói. */
   handedGram: number | null
   /** Mọi dòng cấp đều có TL gói. */
@@ -64,36 +57,37 @@ export function stoneSetWeight(input: {
 }): { gram: number; source: StoneSetSource } | null {
   const round = (value: number) => Math.round(value * 10_000) / 10_000
   const handed = input.handedGram
+  if (handed == null) return null
   if (
-    handed != null &&
-    (input.allWeighed && handed > 0
+    input.allWeighed && handed > 0
       ? handed - input.returnedPackGram <= 1e-9
-      : handed <= 0 && (input.earlyReturnedGram ?? 0) > 0)
+      : handed <= 0 && (input.earlyReturnedGram ?? 0) > 0
   ) {
     return { gram: 0, source: 'none' }
   }
-  if (input.stone3dGram != null && input.stone3dGram > 0 && input.orderQty > 0) {
-    return { gram: round((input.stone3dGram * input.handedQty) / input.orderQty), source: '3d' }
-  }
-  if (input.handedGram == null) return null
   if (input.allWeighed) {
-    return { gram: round(Math.max(input.handedGram - input.returnedPackGram, 0)), source: 'pack' }
+    return { gram: round(Math.max(handed - input.returnedPackGram, 0)), source: 'pack' }
   }
   if (input.stonesHanded != null && input.stonesHanded > 0) {
     const set = Math.max(0, input.stonesHanded - input.returnedCount)
-    return { gram: round((input.handedGram * set) / input.stonesHanded), source: 'count' }
+    return { gram: round((handed * set) / input.stonesHanded), source: 'count' }
   }
-  return { gram: round(input.handedGram), source: 'handed' }
+  return { gram: round(handed), source: 'handed' }
+}
+
+/** TL đá 3D (g) của phần hàng giao = TL đá 3D cả đơn × SL giao / SL đơn; không khai 3D thì null. */
+export function stone3dShare(stone3dGram: number | null, orderQty: number, handedQty: number): number | null {
+  if (stone3dGram == null || !(stone3dGram > 0) || !(orderQty > 0)) return null
+  return Math.round(((stone3dGram * handedQty) / orderQty) * 10_000) / 10_000
 }
 
 /** Mốc TL đá 3D lệch đá thực tế quá tỉ lệ này thì báo — thường do khai TL đá 3D sai (theo 1 sp, nhầm ct/g). */
 export const STONE_3D_TOLERANCE = 0.3
 
 /**
- * So mốc TL đá 3D (đã chia theo SL giao) với đá thực tế gắn lên (TL gói cấp − gói thừa). Lệch quá
- * `STONE_3D_TOLERANCE` thì trả về số liệu để cảnh báo: hao hụt Vào đá lấy mốc 3D nên khai sai là
- * hao ra âm / ảo (vd. DH087: 3D 0,0644 g cho 10 sp, đá cấp thật 5,2 g → hao −8,84% thay vì 8,78%).
- * Trả null khi không lệch hoặc thiếu số.
+ * So TL đá 3D (đã chia theo SL giao) với đá thực tế gắn lên (TL gói cấp − gói thừa). Lệch quá
+ * `STONE_3D_TOLERANCE` thì trả về số liệu để cảnh báo — hao hụt tính theo đá thực tế nên đây chỉ
+ * nhắc rà lại file 3D hoặc gói đá thừa cân sai. Trả null khi không lệch hoặc thiếu số.
  */
 export function stone3dMismatch(stone3dGram: number | null, actualGram: number | null) {
   if (stone3dGram == null || actualGram == null || !(stone3dGram > 0) || !(actualGram > 0)) return null

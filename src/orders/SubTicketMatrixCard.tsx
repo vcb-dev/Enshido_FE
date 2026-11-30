@@ -70,6 +70,14 @@ export function SubTicketMatrixCard({
                 <SubTicketStateChip state={ticket.state} stage={ticket.pendingStage ?? ticket.activeStage} />
                 <Typography variant="body2" color="text.secondary">
                   {ticket.qty} sp
+                  {ticket.sizeLabel ? (
+                    <>
+                      {' · '}
+                      <Box component="b" sx={{ color: 'text.primary' }}>
+                        {ticket.sizeLabel}
+                      </Box>
+                    </>
+                  ) : null}
                   {ticket.note ? ` · ${ticket.note}` : ''}
                 </Typography>
               </>

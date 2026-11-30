@@ -1,5 +1,5 @@
 import { confirmWeights, ratioWarning } from './weightSanity'
-import { STONE_SET_SOURCE_LABEL, stone3dMismatch, stoneReturnPreview, stoneSetWeight } from './stoneReturn'
+import { STONE_SET_SOURCE_LABEL, stone3dMismatch, stone3dShare, stoneReturnPreview, stoneSetWeight } from './stoneReturn'
 import { Stone3dMismatchAlert } from './Stone3dMismatchAlert'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
@@ -575,15 +575,12 @@ export function KcsReturnDialog({
   /** Tổng TL gói đá thừa QC đang nhập (g) — ô nhập theo ct. */
   const returnedPackGram = returnedStones.reduce((sum, line) => sum + Number(line.weight || 0), 0) / CT_PER_GRAM
   /**
-   * TL đá gắn lên BTP — cùng cách BE tính lúc QC lưu (ưu tiên TL đá 3D chia theo SL giao, rồi TL
-   * đá cấp − gói thừa). QC cân cả cụm bạc + đá nên mốc so là bạc vào khâu + TL đá gắn.
+   * TL đá gắn lên BTP = đá thực tế giao (TL đá cấp − gói thừa) — cùng cách BE tính lúc QC lưu.
+   * QC cân cả cụm bạc + đá nên mốc so là bạc vào khâu + TL đá gắn.
    */
   const stoneSet =
     stoneStage && entry
       ? stoneSetWeight({
-          stone3dGram: order.stoneWeight != null ? Number(order.stoneWeight) : null,
-          orderQty: order.qty,
-          handedQty: entry.handedQty ?? order.qty,
           handedGram:
             entry.handedStoneWeight != null || entry.issuedStoneWeight != null ? stoneHandedWeight : null,
           allWeighed: entry.stoneLines.length > 0 && legacyStones.length === 0,
@@ -605,8 +602,18 @@ export function KcsReturnDialog({
     weighedStones.length > 0 && legacyStones.length === 0
       ? Math.max(0, weighedStones.reduce((sum, line) => sum + Number(line.weight), 0) - returnedPackGram)
       : null
-  /** Mốc hao lấy TL đá 3D mà lệch xa đá thực tế → thường là khai TL đá 3D sai, hao ra âm / ảo. */
-  const stone3dWarning = stoneSet?.source === '3d' ? stone3dMismatch(stoneSet.gram, stoneActualGram) : null
+  /** TL đá 3D (chia theo SL giao) lệch xa đá thực tế → nhắc rà lại file 3D hoặc gói đá thừa. */
+  const stone3dWarning =
+    stoneStage && entry
+      ? stone3dMismatch(
+          stone3dShare(
+            order.stoneWeight != null ? Number(order.stoneWeight) : null,
+            order.qty,
+            entry.handedQty ?? order.qty,
+          ),
+          stoneActualGram,
+        )
+      : null
   /** Bạc vào khâu = TL giao + bạc thợ xin xuất thêm — mốc tính hao hụt, khớp BE. */
   const silverInText = entry?.silverIn ?? entry?.handedSilverWeight ?? null
   const issuedMetal = Number(entry?.issuedMetalWeight ?? 0)
