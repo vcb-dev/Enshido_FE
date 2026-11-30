@@ -70,6 +70,19 @@ export type FinishedGoodsStockRow = {
   availabilityLabel: string
   /** true = tạo trên Tồn (đầu kỳ). false = phiếu tab Nhập. */
   isOpening?: boolean
+  /** Chỉ có khi gọi kèm kỳ: SL / thành tiền đầu kỳ, nhập, xuất, cuối kỳ trong khoảng ngày. */
+  period?: FinishedGoodsPeriodFigures | null
+}
+
+export type FinishedGoodsPeriodFigures = {
+  openingQty: string
+  openingAmount: string
+  inQty: string
+  inAmount: string
+  outQty: string
+  outAmount: string
+  qty: string
+  amount: string
 }
 
 /** Trạng thái kho (nhập/xuất) — khác trạng thái thành phẩm (còn / hết hàng). */
@@ -205,8 +218,14 @@ function shipmentPath(code: string, suffix = '') {
   return `${BASE}/shipments/${encodeURIComponent(code)}${suffix}`
 }
 
-export function getFinishedGoodsStockApi(search = '') {
-  const query = search ? `?search=${encodeURIComponent(search)}` : ''
+export function getFinishedGoodsStockApi(search = '', period?: { from: string; to: string }) {
+  const params = new URLSearchParams()
+  if (search) params.set('search', search)
+  if (period) {
+    params.set('from', period.from)
+    params.set('to', period.to)
+  }
+  const query = params.toString() ? `?${params.toString()}` : ''
   return apiFetch<{ totals: StockTotals; items: FinishedGoodsStockRow[] }>(`${BASE}/stock${query}`)
 }
 

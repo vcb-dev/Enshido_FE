@@ -8,15 +8,32 @@ export type XlsxCell =
   | number
   | null
   | { value: string | number | null; style?: XlsxStyle }
+  /** Công thức Excel (không có dấu =), Excel tự tính khi mở file. */
+  | { formula: string; style?: XlsxStyle }
 
-/** bold = tiêu đề; gram = 0,#### ; percent = 0,00"%" (số đã nhân 100); warn = % vượt mức, chữ đỏ. */
-export type XlsxStyle = 'bold' | 'gram' | 'percent' | 'warn' | 'boldGram' | 'boldPercent'
+/**
+ * bold = tiêu đề; gram = 0,#### ; percent = 0,00"%" (số đã nhân 100); warn = % vượt mức, chữ đỏ;
+ * title = chữ đậm cỡ lớn (dòng đầu sheet); input = ô nền vàng nhạt để người dùng điền tay.
+ */
+export type XlsxStyle =
+  | 'bold'
+  | 'gram'
+  | 'percent'
+  | 'warn'
+  | 'boldGram'
+  | 'boldPercent'
+  | 'title'
+  | 'input'
 
 export type XlsxSheet = {
   name: string
   rows: XlsxCell[][]
   /** Độ rộng cột (ký tự). */
   widths?: number[]
+  /** Số dòng ghim trên cùng khi cuộn (mặc định 1 — dòng tiêu đề). */
+  freezeRows?: number
+  /** Vùng gộp ô, vd "A1:F1". */
+  merges?: string[]
 }
 
 const STYLE_INDEX: Record<XlsxStyle, number> = {
@@ -26,16 +43,18 @@ const STYLE_INDEX: Record<XlsxStyle, number> = {
   warn: 4,
   boldGram: 5,
   boldPercent: 6,
+  title: 7,
+  input: 8,
 }
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.####"/><numFmt numFmtId="165" formatCode="0.00&quot;%&quot;"/></numFmts>
-<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFB52C1D"/><name val="Calibri"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8F3EB"/></patternFill></fill></fills>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFB52C1D"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8F3EB"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF7D6"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="7">
+<cellXfs count="9">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
@@ -43,6 +62,8 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="165" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
 <xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
 <xf numFmtId="165" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="164" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`
@@ -70,6 +91,10 @@ export function columnName(index: number) {
 }
 
 function cellXml(cell: XlsxCell, ref: string) {
+  if (cell != null && typeof cell === 'object' && 'formula' in cell) {
+    const s = cell.style ? ` s="${STYLE_INDEX[cell.style]}"` : ''
+    return `<c r="${ref}"${s}><f>${escapeXml(cell.formula)}</f></c>`
+  }
   const { value, style } =
     cell != null && typeof cell === 'object' ? cell : { value: cell, style: undefined }
   if (value == null || value === '') {
@@ -95,10 +120,18 @@ function sheetXml(sheet: XlsxSheet) {
     })
     .join('')
   // Ghim dòng tiêu đề khi cuộn.
+  const freeze = sheet.freezeRows ?? 1
   const pane =
-    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+    freeze > 0
+      ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${freeze}" topLeftCell="A${freeze + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+      : ''
+  const merges = sheet.merges?.length
+    ? `<mergeCells count="${sheet.merges.length}">${sheet.merges
+        .map((ref) => `<mergeCell ref="${ref}"/>`)
+        .join('')}</mergeCells>`
+    : ''
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}${cols}<sheetData>${rows}</sheetData></worksheet>`
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}${cols}<sheetData>${rows}</sheetData>${merges}</worksheet>`
 }
 
 /** Tên sheet Excel: tối đa 31 ký tự, không chứa : \ / ? * [ ]. */
@@ -129,7 +162,7 @@ export function buildXlsx(sheets: XlsxSheet[]): Uint8Array {
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names
         .map((name, i) => `<sheet name="${name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
-        .join('')}</sheets></workbook>`,
+        .join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
     ],
     [
       'xl/_rels/workbook.xml.rels',
