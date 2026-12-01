@@ -1,6 +1,6 @@
 import { apiFetch } from './auth'
 import type { AvailabilityCode, StockTotals } from './inventory'
-import type { ProductionRequestType } from './productionOrders'
+import type { ProductionRequestType, StageCode } from './productionOrders'
 
 export type FinishedGoodsReceiptRow = {
   id: string
@@ -47,8 +47,12 @@ export type FinishedGoodsStockRow = {
   requestType: ProductionRequestType
   qtyUnit: string | null
   sizeLabel: string | null
-  /** Trọng lượng một thành phẩm (g) — nhập tay trên Tồn. */
+  /** Trọng lượng một thành phẩm (g) — nhập tay trên Tồn (hàng nhập tay, hoặc thủ kho cân lại). */
   weight?: string | null
+  /** TL QC cân gần nhất / 1 sp của đơn sản xuất: Xi, hoặc khâu cân sau cùng nếu bỏ qua Xi. */
+  measuredWeight?: string | null
+  /** Khâu QC đã cân ra `measuredWeight`. */
+  measuredStage?: StageCode | null
   mainMaterial: string | null
   platingColor: string | null
   imageUrl: string | null

@@ -51,6 +51,7 @@ import { FinishedGoodsStockDialog } from '../finishedGoods/StockFormDialog'
 import { StockFigureGrid } from '../warehouses/StockFigureGrid'
 import { ImageLightbox, ZoomThumb, type LightboxImage } from '../components/ImageLightbox'
 import { THANH_PHAM_WAREHOUSE, stockProfile, warehouseByCode, type WarehouseSectionCode } from '../warehouses/catalog'
+import { fgWeightNote, fgWeightOf } from '../finishedGoods/fgWeight'
 import { headerTotal, uniqueFilterOptions } from '../warehouses/stockFilters'
 
 type TabCode = 'stock' | 'inbound' | 'outbound'
@@ -1010,7 +1011,13 @@ function payloadMedia(
       }))
     : (row?.images ?? [])
   return {
-    weight: payload.weightGram !== undefined ? payload.weightGram || null : (row?.weight ?? null),
+    // Gửi 0 = bỏ TL tay (hàng sản xuất quay về TL QC cân).
+    weight:
+      payload.weightGram !== undefined
+        ? Number(payload.weightGram) > 0
+          ? payload.weightGram
+          : null
+        : (row?.weight ?? null),
     images,
     imageUrl: payload.images ? (images[0]?.url ?? null) : (row?.imageUrl ?? null),
   }
@@ -1144,7 +1151,22 @@ function stockColumns(
       key: 'weight',
       header: 'Trọng lượng',
       cellSx: { whiteSpace: 'nowrap', textAlign: 'right' },
-      render: (row) => (row.weight != null && row.weight !== '' ? `${formatQty(row.weight)} g` : '—'),
+      // TL tay (thủ kho cân) nếu có, không thì TL QC cân gần nhất; bỏ qua Xi thì ghi khâu đã cân.
+      render: (row) => {
+        const weight = fgWeightOf(row)
+        if (!weight) return '—'
+        const note = fgWeightNote(row)
+        return note ? (
+          <Box component="span" title={`${weight.source} — đơn không qua Xi`}>
+            {weight.text}
+            <Typography component="span" variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              {note}
+            </Typography>
+          </Box>
+        ) : (
+          weight.text
+        )
+      },
     },
     {
       key: 'openingQty',

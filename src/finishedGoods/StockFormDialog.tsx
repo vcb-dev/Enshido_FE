@@ -35,6 +35,7 @@ import { StockFigureGrid } from '../warehouses/StockFigureGrid'
 import { finishedGoodsQtyUnitOptions, stockProfile, THANH_PHAM_WAREHOUSE } from '../warehouses/catalog'
 import { validateStockName } from '../warehouses/stockName'
 import { platingColorOptions } from '../orders/catalog'
+import { fgWeightOf } from './fgWeight'
 import { FormFgMaterialSelect, isSilverFgMaterial } from './FgMaterialSelect'
 import { FormImageField } from '../orders/FormImageField'
 import { IntakeImageThumbs } from '../intake/IntakeImageThumbs'
@@ -163,6 +164,11 @@ function StockForm({
   const model3dReadOnly = Boolean(row && !row.isOpening)
   // Ảnh + trọng lượng nhập tay chỉ cho thành phẩm tạo trên Tồn — hàng từ lệnh SX giữ ảnh / TL của lệnh.
   const manualEntry = !row || row.isOpening
+  // Hàng sản xuất: TL tay để trống thì bảng Tồn dùng TL QC cân gần nhất.
+  const measured = row && !row.isOpening ? fgWeightOf({ ...row, weight: null }) : null
+  const measuredHint = measured
+    ? `Để trống = theo ${measured.source}: ${measured.text} / 1 sp`
+    : 'Đơn chưa có lần QC cân — nhập TL một thành phẩm'
   const [uploading, setUploading] = useState(false)
 
   const inQty = row?.inQty ?? '0'
@@ -207,7 +213,8 @@ function StockForm({
               height,
             })),
           }
-        : {}),
+        : // Hàng sản xuất: chỉ TL tay; xoá trống ô đang có số = gửi 0, quay về TL QC cân.
+          { weightGram: values.weight.trim() || (row?.weight ? '0' : undefined) }),
       editReason: values.editReason.trim() || undefined,
     })
   }
@@ -310,11 +317,15 @@ function StockForm({
                 }}
               />
             ) : null}
-            {manualEntry ? (
+            {manualEntry || row ? (
               <FormQtyField<FormValues>
                 name="weight"
                 label="Trọng lượng (g)"
-                helperText="Trọng lượng một thành phẩm"
+                helperText={
+                  manualEntry
+                    ? 'Trọng lượng một thành phẩm'
+                    : measuredHint
+                }
                 required={!row}
                 readOnly={readOnly}
                 rules={{
@@ -418,7 +429,11 @@ function StockView({ row, onClose }: { row: FinishedGoodsStockRow; onClose: () =
             <Fact label="Đơn giá tồn" value={formatMoney(row.unitCost)} />
             <Fact
               label="Trọng lượng"
-              value={row.weight != null && row.weight !== '' ? `${formatQty(row.weight)} g` : null}
+              value={(() => {
+                const weight = fgWeightOf(row)
+                if (!weight) return null
+                return weight.source ? `${weight.text} (${weight.source})` : weight.text
+              })()}
             />
             <Fact
               label="Trạng thái kho"
