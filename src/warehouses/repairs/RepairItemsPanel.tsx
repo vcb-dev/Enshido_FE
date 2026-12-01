@@ -14,6 +14,7 @@ import {
   type RepairStage,
   type RepairStatus,
 } from '../../api/repairs'
+import { formatMoney, formatQty } from '../../api/inventory'
 import { useAuth } from '../../auth/AuthContext'
 import { can, isCustomerOnly, Permission } from '../../auth/permissions'
 import {
@@ -43,6 +44,8 @@ const STATUS_COLOR: Record<RepairStatus, 'warning' | 'info' | 'success'> = {
   RETURNED: 'success',
 }
 
+const moneyCell = (value: number | null | undefined) => (value == null ? '' : formatMoney(String(value)))
+
 /** Ngày YYYY-MM-DD → dd/mm/yyyy. */
 function fullDate(value: string | null) {
   if (!value) return ''
@@ -55,6 +58,8 @@ function fullDate(value: string | null) {
  * chi tiết sửa, người gửi sửa) và chỉ thấy hàng của mình; thủ kho làm hai bước ở nút trên
  * dòng (RepairConfirmDialog, cả phiếu một lần): Nhận hàng lúc khách gửi, Trả hàng khi sửa xong. Lọc theo loại
  * hàng (trước khi nhập kho / trong kho), VPC / VCB và tình trạng. Không động tồn kho nào.
+ * BE trả sẵn theo phiếu: phiếu mới lên đầu, các mã cùng phiếu đứng liền nhau theo thứ tự lúc nhập.
+ * Chi phí sửa (loại đá, tiền đá, TL / tiền bạc, tiền công, thành tiền) chỉ thủ kho / kế toán thấy.
  */
 export function RepairItemsPanel() {
   const { user } = useAuth()
@@ -86,13 +91,14 @@ export function RepairItemsPanel() {
   })
 
   const all = useMemo(() => items.data ?? [], [items.data])
-  /** Cả phiếu sửa chứa dòng này: cùng số phiếu + cùng hàng VPC / VCB. Không số phiếu thì chỉ dòng đó. */
+  /**
+   * Cả phiếu sửa chứa dòng này: cùng số phiếu + cùng hàng VPC / VCB. Không số phiếu thì chỉ dòng đó.
+   * Giữ thứ tự BE trả (đúng thứ tự lúc nhập) — hộp thoại và bảng cùng một thứ tự.
+   */
   const slipRowsOf = useCallback(
     (row: RepairItem) =>
       row.ticketCode
-        ? all
-            .filter((other) => other.ticketCode === row.ticketCode && other.source === row.source)
-            .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        ? all.filter((other) => other.ticketCode === row.ticketCode && other.source === row.source)
         : [row],
     [all],
   )
@@ -234,6 +240,52 @@ export function RepairItemsPanel() {
       text('returnedBy', 'Người trả', 120),
       text('receiverName', 'Người nhận', 120),
       text('note', 'Note', 160),
+      // Chi phí sửa tính cho 1 sp, thành tiền = tổng × SL trả — khách không thấy (BE cũng không gửi).
+      ...(customer
+        ? []
+        : ([
+            { key: 'stoneName', header: 'Loại đá', width: 180, ellipsis: true, render: (row) => row.stoneName ?? '' },
+            {
+              key: 'stoneAmount',
+              header: 'Tiền đá',
+              width: 110,
+              numeric: true,
+              cellSx: numCell,
+              render: (row) => moneyCell(row.stoneAmount),
+            },
+            {
+              key: 'silverWeight',
+              header: 'TL bạc (g)',
+              width: 90,
+              numeric: true,
+              cellSx: numCell,
+              render: (row) => (row.silverWeight == null ? '' : formatQty(String(row.silverWeight))),
+            },
+            {
+              key: 'silverAmount',
+              header: 'Tiền bạc',
+              width: 110,
+              numeric: true,
+              cellSx: numCell,
+              render: (row) => moneyCell(row.silverAmount),
+            },
+            {
+              key: 'laborAmount',
+              header: 'Tiền công sửa chữa',
+              width: 130,
+              numeric: true,
+              cellSx: numCell,
+              render: (row) => moneyCell(row.laborAmount),
+            },
+            {
+              key: 'totalAmount',
+              header: 'Thành tiền',
+              width: 120,
+              numeric: true,
+              cellSx: { ...numCell, fontWeight: 600 },
+              render: (row) => moneyCell(row.totalAmount),
+            },
+          ] satisfies Column<RepairItem>[])),
       {
         key: 'actions',
         header: '',
@@ -280,6 +332,15 @@ export function RepairItemsPanel() {
             value: String(rows.filter((row) => row.status === 'WAITING').length),
             tone: 'stock',
           },
+          ...(customer
+            ? []
+            : [
+                {
+                  label: 'Thành tiền sửa',
+                  value: `${formatMoney(String(sum((row) => row.totalAmount ?? 0)))} đ`,
+                  tone: 'neutral' as const,
+                },
+              ]),
         ]}
       />
       <DataTable
@@ -297,7 +358,7 @@ export function RepairItemsPanel() {
               : 'Chưa có hàng sửa chữa — khách gửi lên bằng tài khoản khách.'
         }
         variant="grid"
-        minWidth={customer ? 2150 : 2280}
+        minWidth={customer ? 2150 : 3020}
         page={params.page}
         pageSize={params.pageSize}
         total={rows.length}

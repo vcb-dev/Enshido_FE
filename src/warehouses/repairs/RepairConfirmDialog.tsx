@@ -24,6 +24,7 @@ import {
 import { DateField } from '../../components/ui'
 import { useIsMobile } from '../../hooks/useBreakpoint'
 import { vnToday } from '../warehousePeriod'
+import { costDraftOf, costPayloadOf, RepairCostFields, type RepairCostDraft } from './RepairCostFields'
 
 const digitsOf = (raw: string) => raw.replace(/\D/g, '')
 const textOrNull = (raw: string) => raw.trim() || null
@@ -38,7 +39,7 @@ function fullDate(value: string | null) {
 /**
  * Hai bước của thủ kho, theo đúng lúc biết thông tin:
  * - `receive` — nhận hàng khách gửi: người xác nhận chuyển hàng sửa chữa, người lập phiếu, note;
- * - `return` — sửa xong trả hàng: ngày trả, SL trả từng mã, người sửa, người trả, người nhận.
+ * - `return` — sửa xong trả hàng: ngày trả, SL trả + chi phí sửa từng mã, người sửa, người trả, người nhận.
  */
 export type RepairConfirmMode = 'receive' | 'return'
 
@@ -58,7 +59,7 @@ const SHARED_LABEL: Record<SharedKey, string> = {
 
 type Field = { value: string; mixed: boolean; touched: boolean }
 type SharedState = Partial<Record<SharedKey, Field>>
-type LineState = { selected: boolean; returnedQty: string; note: string }
+type LineState = { selected: boolean; returnedQty: string; note: string; cost: RepairCostDraft }
 
 const MIXED_HINT = 'Các mã đang khác nhau — để trống là giữ nguyên'
 
@@ -91,6 +92,7 @@ function linesOf(rows: RepairItem[]): Record<string, LineState> {
         selected: picked.has(row.id),
         returnedQty: String(row.returnedQty ?? row.qty),
         note: row.note ?? '',
+        cost: costDraftOf(row),
       },
     ]),
   )
@@ -162,7 +164,12 @@ export function RepairConfirmDialog({
           const line = lines[row.id]
           return receive
             ? { id: row.id, note: textOrNull(line?.note ?? '') }
-            : { id: row.id, returnedQty: Number(line?.returnedQty ?? 0), note: textOrNull(line?.note ?? '') }
+            : {
+                id: row.id,
+                returnedQty: Number(line?.returnedQty ?? 0),
+                note: textOrNull(line?.note ?? ''),
+                ...(line ? costPayloadOf(line.cost) : {}),
+              }
         }),
       })
     },
@@ -190,7 +197,7 @@ export function RepairConfirmDialog({
   const title = receive ? 'Thủ kho nhận hàng sửa' : 'Trả hàng sửa xong'
 
   return (
-    <Dialog open={rows != null} onClose={onClose} fullScreen={fullScreen} fullWidth maxWidth="md">
+    <Dialog open={rows != null} onClose={onClose} fullScreen={fullScreen} fullWidth maxWidth={receive ? 'md' : 'lg'}>
       <DialogTitle>
         {title}
         {first?.ticketCode ? ` — phiếu ${first.ticketCode}` : ''}
@@ -278,6 +285,17 @@ export function RepairConfirmDialog({
                       onChange={(event) => setLine(row.id, { note: event.target.value })}
                       slotProps={{ htmlInput: { maxLength: 1000, 'aria-label': `Note ${label}` } }}
                     />
+                    {receive || !line ? null : (
+                      <Box sx={{ gridColumn: '1 / -1', pl: { sm: 4 } }}>
+                        <RepairCostFields
+                          value={line.cost}
+                          onChange={(patch) => setLine(row.id, { cost: { ...line.cost, ...patch } })}
+                          qty={line.returnedQty === '' ? null : Number(line.returnedQty)}
+                          disabled={off}
+                          label={label}
+                        />
+                      </Box>
+                    )}
                   </Box>
                 )
               })}
