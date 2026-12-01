@@ -55,10 +55,28 @@ export type RepairKeeperPart = {
   repairedBy: string | null
   returnedBy: string | null
   receiverName: string | null
+} & RepairCostPart
+
+/**
+ * Chi phí sửa tính cho 1 sản phẩm — thủ kho nhập lúc Trả hàng. Khách VCB / VPC không nhận được
+ * các trường này từ BE.
+ */
+export type RepairCostPart = {
+  /** Loại đá — mã đá trong kho NVL chính. */
+  stoneMaterialId: string | null
+  stoneAmount: number | null
+  /** TL bạc (g). */
+  silverWeight: number | null
+  silverAmount: number | null
+  laborAmount: number | null
 }
 
 export type RepairItem = RepairCustomerPart &
   RepairKeeperPart & {
+    /** Tên mã đá lúc chọn ("SKU · tên"). Không có với khách. */
+    stoneName?: string | null
+    /** (Tiền đá + tiền bạc + tiền công) × SL. Không có với khách. */
+    totalAmount?: number | null
     id: string
     source: RepairSource
     status: RepairStatus
@@ -92,8 +110,15 @@ export type RepairConfirmShared = Partial<
 >
 
 export type RepairConfirmPayload = RepairConfirmShared & {
-  /** Không gửi returnedQty / note = giữ của dòng (bước Nhận hàng không gửi SL trả). */
-  lines: Array<{ id: string; returnedQty?: number | null; note?: string | null }>
+  /** Không gửi returnedQty / note / chi phí = giữ của dòng (bước Nhận hàng không gửi SL trả). */
+  lines: Array<{ id: string; returnedQty?: number | null; note?: string | null } & Partial<RepairCostPart>>
+}
+
+/** Mã đá kho NVL chính — thủ kho chọn Loại đá cho hàng sửa. */
+export type RepairStoneOption = { id: string; sku: string | null; name: string; unit: string }
+
+export function getRepairStonesApi() {
+  return apiFetch<RepairStoneOption[]>(`${BASE}/stones`)
 }
 
 /** Thủ kho xác nhận cả phiếu sửa một lần (chỉ thủ kho). */
