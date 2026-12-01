@@ -13,11 +13,10 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   confirmRepairSlipApi,
-  getRepairStonesApi,
   REPAIR_STAGE_LABEL,
   type RepairConfirmShared,
   type RepairItem,
@@ -117,13 +116,6 @@ export function RepairConfirmDialog({
   const queryClient = useQueryClient()
   const [shared, setShared] = useState<SharedState>({})
   const [lines, setLines] = useState<Record<string, LineState>>({})
-  // Loại đá chọn từ kho NVL chính — chỉ cần lúc Trả hàng.
-  const stones = useQuery({
-    queryKey: ['repairs', 'stones'],
-    queryFn: getRepairStonesApi,
-    enabled: rows != null && mode === 'return',
-    staleTime: 5 * 60_000,
-  })
 
   useEffect(() => {
     if (!rows) return
@@ -299,11 +291,8 @@ export function RepairConfirmDialog({
                           value={line.cost}
                           onChange={(patch) => setLine(row.id, { cost: { ...line.cost, ...patch } })}
                           qty={line.returnedQty === '' ? null : Number(line.returnedQty)}
-                          stones={stones.data ?? []}
-                          stonesLoading={stones.isLoading}
                           disabled={off}
                           label={label}
-                          currentStoneName={row.stoneName}
                         />
                       </Box>
                     )}

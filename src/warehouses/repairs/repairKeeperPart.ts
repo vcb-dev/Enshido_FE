@@ -14,7 +14,7 @@ export function keeperPartOf(item: RepairItem): RepairKeeperPart {
     repairedBy: item.repairedBy,
     returnedBy: item.returnedBy,
     receiverName: item.receiverName,
-    stoneMaterialId: item.stoneMaterialId ?? null,
+    stoneName: item.stoneName ?? null,
     stoneAmount: item.stoneAmount ?? null,
     silverWeight: item.silverWeight ?? null,
     silverAmount: item.silverAmount ?? null,

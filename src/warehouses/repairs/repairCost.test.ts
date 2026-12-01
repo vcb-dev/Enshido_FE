@@ -11,16 +11,16 @@ describe('chi phí sửa', () => {
   })
 
   it('ô trống gửi null, ô có số gửi số; đọc lại từ dòng ra đúng chuỗi', () => {
-    const draft = costDraftOf({ stoneMaterialId: 'da-1', stoneAmount: 40000, silverWeight: 1.25 })
+    const draft = costDraftOf({ stoneName: 'Moissanite 3 ly', stoneAmount: 40000, silverWeight: 1.25 })
     expect(draft).toEqual({
-      stoneMaterialId: 'da-1',
+      stoneName: 'Moissanite 3 ly',
       stoneAmount: '40000',
       silverWeight: '1.25',
       silverAmount: '',
       laborAmount: '',
     })
     expect(costPayloadOf(draft)).toEqual({
-      stoneMaterialId: 'da-1',
+      stoneName: 'Moissanite 3 ly',
       stoneAmount: 40000,
       silverWeight: 1.25,
       silverAmount: null,

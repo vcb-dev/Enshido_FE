@@ -8,12 +8,12 @@ import {
   moneyDigitsFromInput,
   skipGroupSeparatorOnDelete,
 } from '../../api/inventory'
-import type { RepairCostPart, RepairStoneOption } from '../../api/repairs'
-import { AutocompleteInput, QtyTextField } from '../../components/ui'
+import type { RepairCostPart } from '../../api/repairs'
+import { QtyTextField } from '../../components/ui'
 
 /** Ô chi phí sửa của một mã đang gõ: tiền là chuỗi chữ số, TL bạc là chuỗi số chuẩn (12.5). */
 export type RepairCostDraft = {
-  stoneMaterialId: string | null
+  stoneName: string
   stoneAmount: string
   silverWeight: string
   silverAmount: string
@@ -26,7 +26,7 @@ const numberOrNull = (text: string) => (text.trim() === '' ? null : Number(text)
 
 export function costDraftOf(row: Partial<RepairCostPart>): RepairCostDraft {
   return {
-    stoneMaterialId: row.stoneMaterialId ?? null,
+    stoneName: row.stoneName ?? '',
     stoneAmount: moneyText(row.stoneAmount),
     silverWeight: numberText(row.silverWeight),
     silverAmount: moneyText(row.silverAmount),
@@ -36,7 +36,7 @@ export function costDraftOf(row: Partial<RepairCostPart>): RepairCostDraft {
 
 export function costPayloadOf(draft: RepairCostDraft): RepairCostPart {
   return {
-    stoneMaterialId: draft.stoneMaterialId,
+    stoneName: draft.stoneName.trim() || null,
     stoneAmount: numberOrNull(draft.stoneAmount),
     silverWeight: numberOrNull(draft.silverWeight),
     silverAmount: numberOrNull(draft.silverAmount),
@@ -57,9 +57,6 @@ export function costTotal(
   const perPiece = parts.reduce<number>((sum, part) => sum + (part ?? 0), 0)
   return Math.round(perPiece * qty * 100) / 100
 }
-
-export const stoneOptionLabel = (option: RepairStoneOption) =>
-  option.sku ? `${option.sku} · ${option.name}` : option.name
 
 /** Ô tiền (đồng): hiện chấm nghìn, state là chuỗi chữ số. */
 function MoneyField({
@@ -96,36 +93,24 @@ function MoneyField({
 }
 
 /**
- * Chi phí sửa của một mã (tính cho 1 sản phẩm): loại đá chọn từ kho NVL chính, TL bạc, tiền đá,
+ * Chi phí sửa của một mã (tính cho 1 sản phẩm): loại đá gõ tay, TL bạc, tiền đá,
  * tiền bạc, tiền công; thành tiền tự nhân SL trả. Chỉ ghi sổ, không động tồn kho.
  */
 export function RepairCostFields({
   value,
   onChange,
   qty,
-  stones,
-  stonesLoading,
   disabled,
   label,
-  currentStoneName,
 }: {
   value: RepairCostDraft
   onChange: (patch: Partial<RepairCostDraft>) => void
   /** SL trả đang gõ — null khi ô SL trả trống. */
   qty: number | null
-  stones: RepairStoneOption[]
-  stonesLoading: boolean
   disabled: boolean
   /** Mã / tên sản phẩm — cho aria-label. */
   label: string
-  /** Tên đá đã lưu — mã đá đã ngừng dùng vẫn hiện. */
-  currentStoneName?: string | null
 }) {
-  const selected =
-    stones.find((stone) => stone.id === value.stoneMaterialId) ??
-    (value.stoneMaterialId
-      ? { id: value.stoneMaterialId, sku: null, name: currentStoneName ?? 'Mã đá đã ngừng dùng', unit: '' }
-      : null)
   const total = costTotal(costPayloadOf(value), qty)
   return (
     <Box
@@ -136,20 +121,16 @@ export function RepairCostFields({
         gridTemplateColumns: { xs: '1fr 1fr', sm: '2fr 1fr 1fr 1fr 1fr' },
       }}
     >
-      <Box sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' }, minWidth: 0 }}>
-        <AutocompleteInput
-          options={stones}
-          value={selected}
-          onChange={(next) => onChange({ stoneMaterialId: next?.id ?? null })}
-          getOptionLabel={stoneOptionLabel}
-          isOptionEqualToValue={(option, current) => option.id === current.id}
-          label="Loại đá"
-          placeholder="Chọn mã đá kho NVL"
-          loading={stonesLoading}
-          disabled={disabled}
-          noOptionsText="Không có mã đá khớp"
-        />
-      </Box>
+      <TextField
+        size="small"
+        label="Loại đá"
+        placeholder="VD: Moissanite 3 ly"
+        disabled={disabled}
+        value={value.stoneName}
+        onChange={(event) => onChange({ stoneName: event.target.value })}
+        sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}
+        slotProps={{ htmlInput: { maxLength: 200, 'aria-label': `Loại đá ${label}` } }}
+      />
       <QtyTextField
         size="small"
         label="TL bạc (g)"
