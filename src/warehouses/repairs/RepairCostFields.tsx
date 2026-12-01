@@ -44,13 +44,16 @@ export function costPayloadOf(draft: RepairCostDraft): RepairCostPart {
   }
 }
 
-/** Thành tiền cả dòng = (tiền đá + tiền bạc + tiền công) của 1 sp × SL — cùng công thức với BE. */
+/**
+ * Thành tiền cả dòng = (tiền đá + tiền bạc + tiền công) của 1 sp × SL trả — cùng công thức với BE.
+ * Chưa có SL trả thì trống.
+ */
 export function costTotal(
   cost: { stoneAmount: number | null; silverAmount: number | null; laborAmount: number | null },
-  qty: number,
+  qty: number | null,
 ): number | null {
   const parts = [cost.stoneAmount, cost.silverAmount, cost.laborAmount]
-  if (parts.every((part) => part == null)) return null
+  if (qty == null || parts.every((part) => part == null)) return null
   const perPiece = parts.reduce<number>((sum, part) => sum + (part ?? 0), 0)
   return Math.round(perPiece * qty * 100) / 100
 }
@@ -94,7 +97,7 @@ function MoneyField({
 
 /**
  * Chi phí sửa của một mã (tính cho 1 sản phẩm): loại đá chọn từ kho NVL chính, TL bạc, tiền đá,
- * tiền bạc, tiền công; thành tiền tự nhân SL. Chỉ ghi sổ, không động tồn kho.
+ * tiền bạc, tiền công; thành tiền tự nhân SL trả. Chỉ ghi sổ, không động tồn kho.
  */
 export function RepairCostFields({
   value,
@@ -108,7 +111,8 @@ export function RepairCostFields({
 }: {
   value: RepairCostDraft
   onChange: (patch: Partial<RepairCostDraft>) => void
-  qty: number
+  /** SL trả đang gõ — null khi ô SL trả trống. */
+  qty: number | null
   stones: RepairStoneOption[]
   stonesLoading: boolean
   disabled: boolean
@@ -183,16 +187,16 @@ export function RepairCostFields({
         color="text.secondary"
         sx={{ gridColumn: '1 / -1', mt: -0.5, fontVariantNumeric: 'tabular-nums' }}
       >
-        Số tiền tính cho 1 sản phẩm.{' '}
+        Số tiền tính cho 1 sản phẩm, thành tiền nhân SL trả.{' '}
         {total == null ? (
-          'Thành tiền tự tính khi nhập tiền.'
+          qty == null ? 'Nhập SL trả để tính thành tiền.' : 'Thành tiền tự tính khi nhập tiền.'
         ) : (
           <>
             Thành tiền:{' '}
             <Box component="strong" sx={{ color: 'text.primary' }}>
               {formatMoney(String(total))} đ
             </Box>
-            {qty > 1 ? ` (× ${qty} sp)` : ''}
+            {` (× ${qty} sp trả)`}
           </>
         )}
       </Typography>

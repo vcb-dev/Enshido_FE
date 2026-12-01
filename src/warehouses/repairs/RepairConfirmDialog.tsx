@@ -298,7 +298,7 @@ export function RepairConfirmDialog({
                         <RepairCostFields
                           value={line.cost}
                           onChange={(patch) => setLine(row.id, { cost: { ...line.cost, ...patch } })}
-                          qty={row.qty}
+                          qty={line.returnedQty === '' ? null : Number(line.returnedQty)}
                           stones={stones.data ?? []}
                           stonesLoading={stones.isLoading}
                           disabled={off}

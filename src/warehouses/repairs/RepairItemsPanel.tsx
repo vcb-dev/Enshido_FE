@@ -240,7 +240,7 @@ export function RepairItemsPanel() {
       text('returnedBy', 'Người trả', 120),
       text('receiverName', 'Người nhận', 120),
       text('note', 'Note', 160),
-      // Chi phí sửa tính cho 1 sp, thành tiền = tổng × SL — khách không thấy (BE cũng không gửi).
+      // Chi phí sửa tính cho 1 sp, thành tiền = tổng × SL trả — khách không thấy (BE cũng không gửi).
       ...(customer
         ? []
         : ([

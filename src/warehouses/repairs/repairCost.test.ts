@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { costDraftOf, costPayloadOf, costTotal } from './RepairCostFields'
 
 describe('chi phí sửa', () => {
-  it('thành tiền = (tiền đá + tiền bạc + tiền công) của 1 sp × SL, chưa nhập gì thì trống', () => {
+  it('thành tiền = (tiền đá + tiền bạc + tiền công) của 1 sp × SL trả, chưa có SL trả / chưa nhập gì thì trống', () => {
     expect(costTotal({ stoneAmount: 50000, silverAmount: 20000, laborAmount: 30000 }, 3)).toBe(300000)
     expect(costTotal({ stoneAmount: null, silverAmount: null, laborAmount: 15000 }, 2)).toBe(30000)
+    expect(costTotal({ stoneAmount: null, silverAmount: null, laborAmount: 15000 }, 0)).toBe(0)
+    expect(costTotal({ stoneAmount: 50000, silverAmount: null, laborAmount: null }, null)).toBeNull()
     expect(costTotal({ stoneAmount: null, silverAmount: null, laborAmount: null }, 2)).toBeNull()
   })
 
