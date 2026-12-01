@@ -9,6 +9,7 @@ import {
 import { canSeeWarehouse, firstAllowedPath, hasAnyWarehouse } from './screens'
 import {
   canSeeCastingCutsMenu,
+  canOpenCatalogsPage,
   canSeeCastingOrdersMenu,
   canSeeIntakeOrdersMenu,
   canSeeLossReport,
@@ -64,12 +65,12 @@ export function canAccessPath(
     return canSeeWarehouse(user, 'thanh-pham') || user?.roleCode === 'ADMIN'
   }
   if (p === '/settings') {
-    return can(user, Permission.SCREEN_LOCATIONS) || can(user, Permission.SCREEN_CATALOGS)
+    return can(user, Permission.SCREEN_LOCATIONS) || canOpenCatalogsPage(user)
   }
   if (p.startsWith('/settings/locations')) {
     return can(user, Permission.SCREEN_LOCATIONS)
   }
-  if (p.startsWith('/settings/catalogs')) return can(user, Permission.SCREEN_CATALOGS)
+  if (p.startsWith('/settings/catalogs')) return canOpenCatalogsPage(user)
   if (p === '/users') return can(user, Permission.USERS_MANAGE)
   return false
 }

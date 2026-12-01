@@ -67,6 +67,7 @@ import { MyToolsDialog } from '../worker/MyToolsDialog'
 import { canSeeWarehouse, hasAnyWarehouse } from '../auth/screens'
 import { canAccessProductionOrdersPage, canUseMyTickets, canUseQcTickets } from '../intake/intake3dAccess'
 import {
+  canOpenCatalogsPage,
   canSeeCastingCutsMenu,
   canSeeCastingOrdersMenu,
   canSeeIntakeOrdersMenu,
@@ -107,8 +108,7 @@ export function AppShell() {
   const [loggingOut, setLoggingOut] = useState(false)
   const waiting = useWaitingCount()
   const canManageUsers = can(user, Permission.USERS_MANAGE)
-  const canSeeConfig =
-    can(user, Permission.SCREEN_LOCATIONS) || can(user, Permission.SCREEN_CATALOGS)
+  const canSeeConfig = can(user, Permission.SCREEN_LOCATIONS) || canOpenCatalogsPage(user)
   const showDashboard = can(user, Permission.SCREEN_DASHBOARD)
   const showLossReport = canSeeLossReport(user)
   const showMyTickets = canUseMyTickets(user)
@@ -583,7 +583,7 @@ function ConfigMenu() {
   const onThis = location.pathname.startsWith('/settings')
   const [open, setOpen] = useState(onThis)
   const showLocations = can(user, Permission.SCREEN_LOCATIONS)
-  const showCatalogs = can(user, Permission.SCREEN_CATALOGS)
+  const showCatalogs = canOpenCatalogsPage(user)
 
   useEffect(() => {
     if (onThis) setOpen(true)
@@ -615,7 +615,7 @@ function ConfigMenu() {
             <NavItem
               to="/settings/catalogs"
               icon={<ListAltIcon fontSize="small" />}
-              label="Danh mục"
+              label={can(user, Permission.SCREEN_CATALOGS) ? 'Danh mục' : 'Nhà cung cấp'}
             />
           ) : null}
         </List>
