@@ -144,3 +144,23 @@ describe('khách VCB chỉ vào màn Tạo đơn', () => {
     expect(canAccessPath(withRepairs, '/warehouses/nvl-chinh/stock')).toBe(false)
   })
 })
+
+describe('canAccessPath — màn Danh mục / Nhà cung cấp', () => {
+  const keeper: PermissionUser = { roleCode: 'USER', permissions: [Permission.WAREHOUSE_KEEPER] }
+
+  it('thủ kho vào được để thêm NCC', () => {
+    expect(canAccessPath(keeper, '/settings/catalogs')).toBe(true)
+    expect(canAccessPath(keeper, '/settings')).toBe(true)
+    expect(canAccessPath(keeper, '/settings/locations')).toBe(false)
+  })
+
+  it('nhân viên không phải thủ kho, không có ô tích Danh mục thì không vào', () => {
+    expect(canAccessPath(staff, '/settings/catalogs')).toBe(false)
+    expect(canAccessPath(worker, '/settings/catalogs')).toBe(false)
+  })
+
+  it('ô tích màn Danh mục và admin vẫn vào được', () => {
+    expect(canAccessPath({ roleCode: 'USER', permissions: [Permission.SCREEN_CATALOGS] }, '/settings/catalogs')).toBe(true)
+    expect(canAccessPath(admin, '/settings/catalogs')).toBe(true)
+  })
+})

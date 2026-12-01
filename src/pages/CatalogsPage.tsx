@@ -37,6 +37,8 @@ import { paginate, useTableParams } from '../hooks/useTableParams'
 import { ConfirmDeleteDialog } from '../warehouses/ConfirmDeleteDialog'
 import { SuppliersTab } from '../warehouses/SuppliersTab'
 import { ToolGroupsTab } from '../warehouses/tools/ToolGroupsTab'
+import { useAuth } from '../auth/AuthContext'
+import { can, Permission } from '../auth/permissions'
 
 const BRAND = '#6b4513'
 const BORDER = '#ded3c3'
@@ -107,8 +109,24 @@ const BTP_COPY: Copy = {
 type CatalogsTab = CatalogKind | 'TOOL_GROUPS' | 'SUPPLIERS'
 
 export function CatalogsPage() {
-  const [tab, setTab] = useState<CatalogsTab>('CATALOG')
+  const { user } = useAuth()
+  // Thủ kho không có ô tích màn Danh mục chỉ vào được tab Nhà cung cấp.
+  const fullAccess = can(user, Permission.SCREEN_CATALOGS)
+  const [tab, setTab] = useState<CatalogsTab>(fullAccess ? 'CATALOG' : 'SUPPLIERS')
   const copy = tab === 'OTHER' ? BTP_COPY : NVL_COPY
+  if (!fullAccess) {
+    return (
+      <Stack spacing={2} sx={{ minHeight: 0, flex: 1 }}>
+        <Stack spacing={0.5}>
+          <Typography variant="h5">Nhà cung cấp</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Danh sách NCC cho ô NCC khi nhập kho.
+          </Typography>
+        </Stack>
+        <SuppliersTab />
+      </Stack>
+    )
+  }
   return (
     <Stack spacing={2} sx={{ minHeight: 0, flex: 1 }}>
       <Stack spacing={0.5}>

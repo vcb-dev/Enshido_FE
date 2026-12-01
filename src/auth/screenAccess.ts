@@ -42,6 +42,15 @@ export function canSeeCastingCutsMenu(user: PermissionUser | null | undefined): 
   return !isWorkerOnly(user) && can(user, Permission.SCREEN_CASTING_CUTS)
 }
 
+/**
+ * Màn Danh mục: ô tích màn Danh mục (đủ các tab) hoặc thủ kho — thủ kho chỉ thấy tab Nhà cung cấp
+ * để tự thêm NCC khi nhập kho.
+ */
+export function canOpenCatalogsPage(user: PermissionUser | null | undefined): boolean {
+  if (!user || isWorkerOnly(user)) return false
+  return canAny(user, Permission.SCREEN_CATALOGS, Permission.WAREHOUSE_KEEPER)
+}
+
 /** Báo cáo hao hụt thợ: chỉ thủ kho, kế toán, admin — QC không xem. */
 export function canSeeLossReport(user: PermissionUser | null | undefined): boolean {
   if (!user || isWorkerOnly(user)) return false

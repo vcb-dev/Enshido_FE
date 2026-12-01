@@ -5,7 +5,7 @@ import { AppShell } from './components/AppShell'
 import { WorkerShell } from './worker/WorkerShell'
 import { LoginPage } from './pages/LoginPage'
 import { useAuth } from './auth/AuthContext'
-import { isWorkerOnly } from './auth/permissions'
+import { can, isWorkerOnly, Permission } from './auth/permissions'
 import { LegacyRedirect } from './components/LegacyRedirect'
 import { PrintSheetSkeleton } from './components/ui'
 
@@ -153,7 +153,7 @@ export default function App() {
           <Route path="/warehouses" element={<WarehousesPage />} />
           <Route path="/finished-goods" element={<FinishedGoodsRedirect />} />
           <Route path="/finished-goods/shipments/:code" element={<ShipmentDetailPage />} />
-          <Route path="/settings" element={<Navigate to="/settings/locations" replace />} />
+          <Route path="/settings" element={<SettingsRedirect />} />
           <Route path="/settings/locations" element={<LocationsPage />} />
           <Route path="/settings/catalogs" element={<CatalogsPage />} />
           <Route path="/warehouses/:code" element={<WarehouseDetailPage />} />
@@ -177,6 +177,13 @@ function ShellRoute() {
 function OrderDetailRoute() {
   const { user } = useAuth()
   return isWorkerOnly(user) ? <OrderReferencePage /> : <ProductionOrderDetailPage />
+}
+
+/** `/settings`: vào Vị trí nếu được, không thì Danh mục (thủ kho chỉ có tab Nhà cung cấp). */
+function SettingsRedirect() {
+  const { user } = useAuth()
+  const to = can(user, Permission.SCREEN_LOCATIONS) ? '/settings/locations' : '/settings/catalogs'
+  return <Navigate to={to} replace />
 }
 
 function FinishedGoodsRedirect() {
