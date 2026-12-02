@@ -166,7 +166,8 @@ export function SubTicketWorkActions({
             chờ thợ {STAGE_LABEL[ticket.pendingStage].toLowerCase()} tự nhận ở “Phiếu của tôi”
           </Typography>
         ) : null}
-        {reworkable && canKeeper && active ? (
+        {/* Không cần `active`: phiếu bù là lệnh riêng, đơn đã hoàn thiện / đã giao vẫn bù được (khớp BE). */}
+        {reworkable && canKeeper ? (
           <Button
             size="large"
             variant="contained"
