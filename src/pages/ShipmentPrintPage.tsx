@@ -142,7 +142,6 @@ const COMPANY = {
   address: 'Tầng 5, số 39 đường Cầu Diễn, Phường Xuân Phương, Thành phố Hà Nội, Việt Nam',
   phone: '0945876662',
   email: 'Enshido.com@gmail.com',
-  director: 'Bùi Văn Huy',
 }
 
 function dateLine(ymd: string) {
@@ -153,11 +152,10 @@ function dateLine(ymd: string) {
 function ShipmentSheet({ shipment }: { shipment: ShipmentDetail }) {
   const reason = shipment.autoIssued ? shipment.note || 'Chuyển nội bộ' : 'Xuất bán'
   const signers = [
-    { title: 'Người lập phiếu', hint: '(Ký, họ tên)', name: shipment.createdByName },
+    { title: 'Người lập phiếu', hint: '(Ký, họ tên)', name: '' },
     { title: 'Người nhận hàng', hint: '(Ký, họ tên)', name: shipment.receiverName ?? '' },
     { title: 'Thủ kho', hint: '(Ký, họ tên)', name: '' },
     { title: 'Kế toán trưởng', hint: '(Ký, họ tên)', name: '' },
-    { title: 'Giám đốc', hint: '(Ký, họ tên, đóng dấu)', name: COMPANY.director },
   ]
   return (
     <>
@@ -258,7 +256,7 @@ function ShipmentSheet({ shipment }: { shipment: ShipmentDetail }) {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
           textAlign: 'center',
           mt: '1.5mm',
           breakInside: 'avoid',
