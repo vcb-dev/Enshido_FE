@@ -27,7 +27,7 @@ import {
 import { ReworkChildren } from './ReworkChildren'
 import { defectScopeText, productionClosed, skipsStone, STAGE_LABEL, ticketReworks } from './catalog'
 import { openableStages, SubTicketFormDialog } from './SubTicketDialogs'
-import { skipPlan, SkipStagesDialog } from './SkipStagesDialog'
+import { blankForSkip, skipPlan, SkipStagesDialog } from './SkipStagesDialog'
 import { useOrderMutation } from './useOrderMutation'
 
 /**
@@ -120,6 +120,7 @@ export function SubTicketWorkActions({
     lastStage: last?.stage ?? order.stages.filter((entry) => !entry.subTicketId).at(-1)?.stage ?? null,
     skipStone: skipsStone(order),
     hasOwnEntries: last != null,
+    blank: blankForSkip(order, ticket.qty),
   })
   const canSkip = canKeeper && active && plan != null
 

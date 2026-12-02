@@ -98,7 +98,7 @@ import { afterProductionOrderSaved, removeProductionOrderFromLists } from '../or
 import { RequestTypeChip, SourceChip, StatusChip, SubTicketStateChip } from '../orders/OrderChips'
 import { ProductionOrderFormDialog } from '../orders/ProductionOrderFormDialog'
 import { AssignReceiptDialog, CastingDialog } from '../orders/StageDialogs'
-import { skipPlan, SkipStagesDialog } from '../orders/SkipStagesDialog'
+import { blankForSkip, skipPlan, SkipStagesDialog } from '../orders/SkipStagesDialog'
 import { SubTicketToolbar } from '../orders/SubTicketToolbar'
 import { SubTicketWorkActions } from '../orders/SubTicketWorkActions'
 import { ReworkChildren } from '../orders/ReworkChildren'
@@ -306,6 +306,7 @@ export function ProductionOrderDetailPage() {
           lastStage: parentLastEntry?.stage ?? null,
           skipStone: skipsStone(order),
           hasOwnEntries: parentLastEntry != null,
+          blank: blankForSkip(order, order.qty),
         })
       : null
   // Đơn BTP lấy hàng đúc sẵn: không qua Đúc, giao khâu và in phiếu ngay.

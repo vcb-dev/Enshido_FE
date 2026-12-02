@@ -1282,7 +1282,14 @@ export function assignOrderApi(
  * Thủ kho / admin "Chuyển khâu": bỏ qua khâu đang chờ, phiếu sang chờ `stage`; `FINISHED` = bỏ
  * hết khâu còn lại kể cả Xi, nhập thẳng kho thành phẩm.
  */
-export type SkipStagesPayload = { stage: StageCode | 'FINISHED'; note: string }
+export type SkipStagesPayload = {
+  stage: StageCode | 'FINISHED'
+  note: string
+  /** Chờ Nguội → nhập thẳng thành phẩm: TL bạc sau Nguội (g) — kho thành phẩm ghi TL theo số này. */
+  filingWeight?: string
+  /** TL bạc hao hụt ở Nguội (g). Phôi xuất kho BTP = TL sau Nguội + hao hụt. */
+  filingLossWeight?: string
+}
 
 export function skipOrderStagesApi(code: string, payload: SkipStagesPayload) {
   return orderFetch(orderPath(code, '/work/skip-stages'), {
