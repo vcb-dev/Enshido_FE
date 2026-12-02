@@ -60,9 +60,10 @@ export function TicketQcActions({ order, ticketNo = null, busy = false }: {
   return (
     <Stack spacing={1}>
       <ReworkChildren reworks={reworks} ticketCode={ticketCode} orderCode={order.code} />
-      {canKeeper && active ? (
+      {/* Phiếu bù là lệnh riêng nên vẫn tạo được khi đơn đã hoàn thiện / đã giao (khớp BE). */}
+      {canKeeper && ((active && pending) || reworkable.length > 0) ? (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-          {pending ? (
+          {active && pending ? (
             <Button size="large" variant="contained" disabled={busy || confirm.isPending} onClick={() => setTarget(pending)}>
               Thủ kho xác nhận{defectScopeText(pending)}
             </Button>
