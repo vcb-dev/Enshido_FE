@@ -37,7 +37,11 @@ export function formatStone3d(order: {
   stoneWeight3dPerPieceGram?: string | null
 }): string | null {
   const weight = order.stoneWeight3dGram
-  if (order.stoneCount3d === 0 || (weight != null && weight !== '' && Number(weight) === 0)) {
+  // "Không có đá" khớp luật bỏ Vào đá (`skipsStone`): ghi rõ 0 và không còn viên / TL nào > 0 —
+  // lệnh bù 0 viên nhưng TL 0,212 g vẫn đi Vào đá.
+  const zeroWeight = weight != null && weight !== '' && Number(weight) === 0
+  const hasStone = Number(weight) > 0 || (order.stoneCount3d ?? 0) > 0
+  if ((order.stoneCount3d === 0 || zeroWeight) && !hasStone) {
     return 'Không có đá'
   }
   const qty = order.qty && order.qty > 0 ? order.qty : 1

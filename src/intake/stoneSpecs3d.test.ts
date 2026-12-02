@@ -43,6 +43,8 @@ describe('đá 3D nhập theo 1 sản phẩm', () => {
     ).toBe('2 viên · 0,82 ct / sp — cả đơn 8 viên · 3,28 ct')
     expect(formatStone3d({ qty: 1, stoneCount3d: 3, stoneWeight3dGram: '0.2' })).toBe('3 viên · 1 ct / sp')
     expect(formatStone3d({ qty: 4, stoneCount3d: 0, stoneWeight3dGram: '0' })).toBe('Không có đá')
+    // 0 viên nhưng còn TL đá: vẫn đi Vào đá, không ghi "Không có đá".
+    expect(formatStone3d({ qty: 1, stoneCount3d: 0, stoneWeight3dGram: '0.212' })).not.toBe('Không có đá')
     expect(formatStone3d({ qty: 4 })).toBeNull()
   })
 })
