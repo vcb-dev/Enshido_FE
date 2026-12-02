@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { productionStatusLabel } from './catalog'
-import { skipPlan } from './SkipStagesDialog'
+import { blankForSkip, skipPlan } from './SkipStagesDialog'
 
 const base = { pendingStage: null, skippedStages: [], lastStage: null, skipStone: false } as const
 
@@ -44,6 +44,25 @@ describe('skipPlan — Chuyển khâu', () => {
 
   it('phiếu chưa giao khâu nào thì không nhập thẳng thành phẩm', () => {
     expect(skipPlan({ ...base, state: 'IDLE' })?.targets).not.toContain('FINISHED')
+  })
+
+  it('chờ Nguội còn phôi trong kho BTP: nhập thẳng thành phẩm kèm ô TL sau Nguội + hao hụt', () => {
+    const blank = { qty: 4, leftQty: 10, leftWeight: 20 }
+    expect(skipPlan({ ...base, state: 'IDLE', blank })).toEqual({
+      from: 'FILING',
+      targets: ['STONE_SETTING', 'ENGRAVING', 'POLISHING', 'PLATING', 'FINISHED'],
+      filing: blank,
+    })
+    // Đã bỏ Nguội (đang chờ Vào đá) thì vẫn phải giao khâu đầu trước.
+    expect(skipPlan({ ...base, state: 'IDLE', skippedStages: ['FILING'], blank })?.targets).not.toContain('FINISHED')
+  })
+
+  it('blankForSkip: phiếu mẹ đã giao khâu hoặc phôi không đủ thì không có', () => {
+    const cut = { leftQty: '10', leftWeight: '20' }
+    expect(blankForSkip({ stages: [], cut }, 4)).toEqual({ qty: 4, leftQty: 10, leftWeight: 20 })
+    expect(blankForSkip({ stages: [{ subTicketId: null }], cut }, 4)).toBeNull()
+    expect(blankForSkip({ stages: [], cut }, 11)).toBeNull()
+    expect(blankForSkip({ stages: [], cut: null }, 4)).toBeNull()
   })
 })
 
