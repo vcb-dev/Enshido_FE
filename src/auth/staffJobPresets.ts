@@ -102,7 +102,7 @@ export function staffJobPresetHint(preset: StaffJobPreset): string {
     case 'warehouse':
       return 'Tạo / duyệt đơn, các kho, xác nhận số liệu.'
     case 'kcs':
-      return 'Nhận lại hàng từ thợ. Quản lý kho dụng cụ.'
+      return 'Nhận lại hàng từ thợ. Quản lý kho dụng cụ. Xác nhận nhận / trả hàng sửa chữa.'
     case 'accountant':
       return 'Kho thành phẩm: xác nhận phiếu xuất hàng. Xem kho dụng cụ.'
     case 'staff':
@@ -258,6 +258,8 @@ export function roleAndScreensForPreset(preset: StaffJobPreset): {
           Permission.SCREEN_PRODUCTION_ORDERS,
           Permission.SCREEN_QC_TICKETS,
           Permission.SCREEN_WAREHOUSE_DUNG_CU,
+          // QC nhận / trả hàng sửa chữa như thủ kho (khớp BE).
+          Permission.SCREEN_WAREHOUSE_SUA_CHUA,
           Permission.PRODUCTION_QC,
         ],
       }
