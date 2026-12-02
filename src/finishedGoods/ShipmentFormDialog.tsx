@@ -1,4 +1,6 @@
 import { useEffect, useMemo } from 'react'
+import type { StageCode } from '../api/productionOrders'
+import { STAGE_LABEL } from '../orders/catalog'
 import { Alert, Box, Button, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material'
 import { useFieldArray, useWatch } from 'react-hook-form'
 import { useAppForm } from '../components/ui/form/useAppForm'
@@ -54,6 +56,8 @@ type OrderStockInfo = {
   customerSource: ShipmentCustomer | null
   /** Người đặt đơn — Người nhận hàng trên phiếu. */
   placedBy: string | null
+  /** Khâu QC cân ra TL tự tính; khác Xi = đơn bỏ qua Xi, TL lấy từ khâu cân sau cùng. */
+  measuredStage: StageCode | null
 }
 
 const CUSTOMER_OPTIONS = SHIPMENT_CUSTOMERS.map((value) => ({ value, label: value }))
@@ -233,6 +237,7 @@ export function ShipmentFormDialog({
         intakeCode: row.intakeCode,
         customerSource: row.customerSource ?? null,
         placedBy: row.placedBy ?? null,
+        measuredStage: row.measuredStage ?? null,
       })
     }
     for (const line of shipment?.lines ?? []) {
@@ -250,6 +255,7 @@ export function ShipmentFormDialog({
         intakeCode: current?.intakeCode ?? line.intakeCode,
         customerSource: current?.customerSource ?? null,
         placedBy: current?.placedBy ?? line.placedBy ?? null,
+        measuredStage: current?.measuredStage ?? null,
       })
     }
     return map
@@ -309,7 +315,7 @@ export function ShipmentFormDialog({
     if (!open || shipment || !suggestedCustomer || form.getValues('customerName')) return
     form.setValue('customerName', suggestedCustomer, { shouldDirty: true })
   }, [open, shipment, suggestedCustomer, form])
-  /** TL hệ thống tự tính (chỉ); null = đơn chưa có TL sau Xi, người lập nhập tay. */
+  /** TL hệ thống tự tính (chỉ); null = đơn chưa có TL QC cân nào, người lập nhập tay. */
   const autoWeight = (line: LineValues | undefined) =>
     line?.orderCode ? gramOf(available.get(line.orderCode)?.netWeightPerUnit, Number(line.qty) || 0) : null
   const invoiceOf = (line: LineValues) => ({
@@ -433,7 +439,7 @@ export function ShipmentFormDialog({
                   }}
                 />
                 {auto ? (
-                  <Tooltip title="(TL sau Xi − TL đá) + (TL sau Xi − TL đá) × 0,095">
+                  <Tooltip title={autoWeightTitle(info?.measuredStage)}>
                     <span>
                       <TextInput label="TL (g)" value={formatGram(auto)} readOnly />
                     </span>
@@ -564,4 +570,13 @@ export function ShipmentFormDialog({
       </Box>
     </CrudDialogShell>
   )
+}
+
+/** Cách tính TL tự động: theo Xi, hoặc theo khâu cân sau cùng khi đơn bỏ qua Xi. */
+function autoWeightTitle(stage: StageCode | null | undefined) {
+  if (!stage || stage === 'PLATING') return '(TL sau Xi − TL đá) + (TL sau Xi − TL đá) × 0,095'
+  const label = STAGE_LABEL[stage]
+  return stage === 'FILING'
+    ? `Đơn không qua Xi — TL QC cân ở ${label} × 1,095 (chưa gắn đá nên không trừ đá)`
+    : `Đơn không qua Xi — (TL QC cân ở ${label} − TL đá) × 1,095`
 }
