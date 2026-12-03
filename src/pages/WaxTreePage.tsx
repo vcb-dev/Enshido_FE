@@ -4,10 +4,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { toast } from 'sonner'
 import {
   listIntakeOrdersApi,
-  ORDER_METAL_TYPE_LABELS,
   submitIntakeCastingTreeBatchApi,
   type IntakeOrder,
 } from '../api/intakeOrders'
+import { metalName, useMetalTypes } from '../api/metalTypes'
 import { useAuth } from '../auth/AuthContext'
 import { can, Permission } from '../auth/permissions'
 import { ColumnHeaderSearch, DataTable, PageHeader, type Column } from '../components/ui'
@@ -76,6 +76,7 @@ export function WaxTreePage() {
     onError: (error: Error) => toast.error(error.message),
   })
 
+  const metalTypes = useMetalTypes()
   const columns = useMemo<Column<IntakeOrder>[]>(
     () => [
       {
@@ -148,7 +149,7 @@ export function WaxTreePage() {
         align: 'left',
         headSx: cellLeft,
         cellSx: cellLeft,
-        render: (row) => (row.metalType ? ORDER_METAL_TYPE_LABELS[row.metalType] : '—'),
+        render: (row) => metalName(metalTypes.data, row.metalType),
       },
       {
         key: 'qty',
@@ -261,7 +262,7 @@ export function WaxTreePage() {
         ),
       },
     ],
-    [params.search, table],
+    [metalTypes.data, params.search, table],
   )
 
   return (

@@ -6,6 +6,7 @@ import type { ApproveSkipPayload, ApproveSkipTarget, IntakeOrder } from '../api/
 import { DialogForm, FormCheckbox, FormQtyField, FormRow, FormSelect, FormTextField } from '../components/ui'
 import { STAGE_LABEL, STAGES } from '../orders/catalog'
 import { StoneSpecsFields, stoneSpecsPayload, type StoneSpecs } from './StoneSpecsFields'
+import { metalOf, useMetalTypes } from '../api/metalTypes'
 
 type Values = StoneSpecs & {
   target: ApproveSkipTarget
@@ -41,11 +42,12 @@ export function approveSkippedSteps(target: ApproveSkipTarget, hasStone: boolean
   return [PRE_PRODUCTION, ...stages.map((stage) => STAGE_LABEL[stage])]
 }
 
-function defaults(order: IntakeOrder | null): Values {
+function defaults(order: IntakeOrder | null, btpMetal: 'S925' | 'S999' = 'S925'): Values {
   return {
     target: 'WAX',
     hasMold: false,
-    btpMetal: order?.metalType === 'SILVER_999' ? 'S999' : 'S925',
+    // Mã BTP theo cấu hình loại vàng/bạc của đơn (Bạc S999 → S999, còn lại S925).
+    btpMetal,
     btpWeightGram: '',
     note: '',
     // Đơn có ghi loại đá thì mặc định có đá.
@@ -73,9 +75,11 @@ export function ApproveSkipIntakeDialog({ order, saving, onClose, onConfirm }: P
   const hasMold = useWatch({ control: form.control, name: 'hasMold' })
   const hasStone = useWatch({ control: form.control, name: 'hasStone' })
 
+  const metalTypes = useMetalTypes()
+  const btpMetal = metalOf(metalTypes.data, order?.metalType)?.btpMetal ?? 'S925'
   useEffect(() => {
-    if (order) form.reset(defaults(order))
-  }, [order, form])
+    if (order) form.reset(defaults(order, btpMetal))
+  }, [order, btpMetal, form])
 
   const castingSkipped = skipsCasting(target)
   const stoneAsked = needsStoneSpecs(target)

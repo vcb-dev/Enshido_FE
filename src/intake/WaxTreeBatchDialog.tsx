@@ -19,7 +19,8 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Controller, useWatch } from 'react-hook-form'
 import { useAppForm } from '../components/ui/form/useAppForm'
-import { listIntakeOrdersApi, ORDER_METAL_TYPE_LABELS, type IntakeOrder } from '../api/intakeOrders'
+import { listIntakeOrdersApi, type IntakeOrder } from '../api/intakeOrders'
+import { metalName, useMetalTypes } from '../api/metalTypes'
 import { formatQty } from '../api/inventory'
 import type { OrderImage } from '../api/productionOrders'
 import { DialogForm, FormQtyField, FormTextField } from '../components/ui'
@@ -65,6 +66,7 @@ export function WaxTreeBatchDialog({
   onClose: () => void
   onSave: (payload: Payload) => void
 }) {
+  const metalTypes = useMetalTypes()
   const fullScreen = useIsMobile()
   const [uploading, setUploading] = useState(false)
   const form = useAppForm<Values>({ defaultValues: EMPTY })
@@ -206,7 +208,7 @@ export function WaxTreeBatchDialog({
                     </TableCell>
                     <TableCell>{row.trackingCode ?? '—'}</TableCell>
                     <TableCell>{row.productName || '—'}</TableCell>
-                    <TableCell>{row.metalType ? ORDER_METAL_TYPE_LABELS[row.metalType] : '—'}</TableCell>
+                    <TableCell>{metalName(metalTypes.data, row.metalType)}</TableCell>
                     <TableCell align="right">
                       {row.qty}
                       {(row.waxReleasedQty ?? 0) > 0 ? (

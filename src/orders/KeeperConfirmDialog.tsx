@@ -16,7 +16,8 @@ import {
 } from '@mui/material'
 import type { StageEntry } from '../api/productionOrders'
 import { formatCt, formatQty } from '../api/inventory'
-import { isGoldMetal, type OrderMetalType, recoveredMaterialName } from '../api/intakeOrders'
+import { type OrderMetalType } from '../api/intakeOrders'
+import { isGoldMetal, metalOf, recoveredMaterialName, useMetalTypes } from '../api/metalTypes'
 import { defectScopeText, formatDateShort, SILVER_LOSS_LIMITS, STAGE_LABEL } from './catalog'
 import { stone3dMismatch, stone3dShare, stoneReturnPreview } from './stoneReturn'
 import { Stone3dMismatchAlert } from './Stone3dMismatchAlert'
@@ -59,8 +60,10 @@ export function KeeperConfirmDialog({
   onClose: () => void
   onConfirm: (entry: StageEntry) => void
 }) {
-  const gold = isGoldMetal(metalType)
-  const recoveredWarehouse = `Kho NVL (${recoveredMaterialName(metalType)})`
+  const metalTypes = useMetalTypes()
+  const metal = metalOf(metalTypes.data, metalType)
+  const gold = isGoldMetal(metal)
+  const recoveredWarehouse = `Kho NVL (${recoveredMaterialName(metal)})`
   const stage = entry?.stage
   const stoneStage = stage === 'STONE_SETTING'
   const goodQty = entry?.returnedQty ?? 0

@@ -23,39 +23,8 @@ export type IntakeOrderStatus =
   | 'COMPLETED'
   | 'CANCELLED'
 
-/** Loại vàng/bạc của sản phẩm, chọn lúc tạo đơn. */
-export type OrderMetalType = 'SILVER_925' | 'SILVER_999' | 'GOLD_10K' | 'GOLD_14K' | 'GOLD_18K' | 'GOLD_24K'
-
-export const ORDER_METAL_TYPES: OrderMetalType[] = [
-  'SILVER_925',
-  'SILVER_999',
-  'GOLD_10K',
-  'GOLD_14K',
-  'GOLD_18K',
-  'GOLD_24K',
-]
-
-export const ORDER_METAL_TYPE_LABELS: Record<OrderMetalType, string> = {
-  SILVER_925: 'Bạc S925',
-  SILVER_999: 'Bạc S999',
-  GOLD_10K: 'Vàng 10k',
-  GOLD_14K: 'Vàng 14k',
-  GOLD_18K: 'Vàng 18k',
-  GOLD_24K: 'Vàng 24k',
-}
-
-export const GOLD_METAL_TYPES: OrderMetalType[] = ['GOLD_10K', 'GOLD_14K', 'GOLD_18K', 'GOLD_24K']
-
-export const isGoldMetal = (metalType: OrderMetalType | null | undefined) =>
-  metalType != null && GOLD_METAL_TYPES.includes(metalType)
-
-/**
- * Mã NVL nhận kim loại thu hồi theo kim loại của đơn — khớp BE `recoveredMaterialId`: vàng theo
- * tuổi, bạc vào bạc nguyên liệu S925 (A00001) từ 2026-11-04.
- */
-export function recoveredMaterialName(metalType: OrderMetalType | null | undefined) {
-  return isGoldMetal(metalType) ? `Vàng ${metalType!.slice(5)} thu hồi` : 'Bạc nguyên liệu S925 (A00001)'
-}
+/** Mã loại vàng/bạc của đơn (bảng metal_types — `api/metalTypes`). */
+export type OrderMetalType = string
 
 export type IntakeOrder = {
   reworkOfOrderId?: string | null
