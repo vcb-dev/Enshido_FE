@@ -25,7 +25,7 @@ import {
   TextInput,
 } from '../components/ui'
 import { useOperatorName } from '../hooks/useOperatorName'
-import { isGoldMetal, metalOf, recoveredMaterialName, useMetalTypes } from '../api/metalTypes'
+import { metalOf, metalWord, recoveredMaterialName, singleRecoveryMetal, useMetalTypes } from '../api/metalTypes'
 import {
   HandoverMaterialsField,
   handoverLinePayload,
@@ -434,9 +434,11 @@ export function KcsReturnDialog({
   // Đơn vàng: nguyên liệu thừa nhập mã vàng thu hồi đúng tuổi, không có S999.
   const metalTypes = useMetalTypes()
   const metal = metalOf(metalTypes.data, order.metalType)
-  const gold = isGoldMetal(metal)
+  // Vàng / đồng: thu hồi vào một mã theo kim loại của đơn, không có ô S999.
+  const gold = singleRecoveryMetal(metal)
+  const word = metalWord(metal)
   const recoveredName = recoveredMaterialName(metal)
-  const spareLabel = gold ? 'Nguyên liệu vàng thừa (g)' : 'Nguyên liệu thừa S925 (g)'
+  const spareLabel = gold ? `Nguyên liệu ${word} thừa (g)` : 'Nguyên liệu thừa S925 (g)'
   /** Nguội / Vào đá: QC chọn kết quả trước — form chỉ hiện ô của kết quả đó. */
   const [outcome, setOutcome] = useState<QcOutcome>('ok')
   const form = useAppForm<ReturnValues>({
@@ -1192,7 +1194,7 @@ export function KcsReturnDialog({
           </FormRow>
           <Typography variant="caption" color="text.secondary">
             {gold
-              ? `Lưu là nhập kho NVL: hàng lỗi + vàng thừa vào "${recoveredName}".`
+              ? `Lưu là nhập kho NVL: hàng lỗi + ${word} thừa vào "${recoveredName}".`
               : 'Lưu là nhập kho NVL: hàng lỗi + S925 thừa vào "Bạc nguyên liệu S925 (A00001)", S999 thừa vào "Bạc S999 thu hồi".'}
             {entry?.stage === 'PLATING' ? ' Hàng đạt nhập kho thành phẩm như cũ.' : ' Hàng đạt chuyển sang Xi.'}
           </Typography>
@@ -1206,7 +1208,7 @@ export function KcsReturnDialog({
           />
           <FormQtyField<ReturnValues>
             name="silverRecoveredWeight"
-            label={gold ? 'Vàng thu hồi (g)' : 'Bạc S925 thu hồi (g)'}
+            label={gold ? `${word[0].toUpperCase()}${word.slice(1)} thu hồi (g)` : 'Bạc S925 thu hồi (g)'}
             rules={silverRules('silverRecoveredWeight')}
           />
         </FormRow>

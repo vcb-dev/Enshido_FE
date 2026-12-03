@@ -6,7 +6,7 @@ const BASE = '/loss-reports'
 
 /** Khâu tính hao hụt: Đúc + 5 khâu thợ. */
 export type LossStage = 'CASTING' | StageCode
-export type LossMetal = 'SILVER' | 'GOLD'
+export type LossMetal = 'SILVER' | 'GOLD' | 'COPPER'
 
 export const LOSS_STAGE_LABEL: Record<LossStage, string> = {
   CASTING: 'Đúc',
@@ -17,7 +17,7 @@ export const LOSS_STAGE_LABEL: Record<LossStage, string> = {
   PLATING: 'Xi',
 }
 
-export const LOSS_METAL_LABEL: Record<LossMetal, string> = { SILVER: 'Bạc', GOLD: 'Vàng' }
+export const LOSS_METAL_LABEL: Record<LossMetal, string> = { SILVER: 'Bạc', GOLD: 'Vàng', COPPER: 'Đồng' }
 
 /** Tên cột TL giao theo kim loại — bạc và vàng tính riêng. */
 export const lossInHeader = (metal: LossMetal) => `Tổng trọng lượng nguyên liệu ${LOSS_METAL_LABEL[metal].toLowerCase()} được giao`

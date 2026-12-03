@@ -4,17 +4,17 @@ import { apiFetch } from './auth'
 const BASE = '/metal-types'
 
 /** Nhóm của loại vàng/bạc — quyết định báo cáo hao hụt (Bạc / Vàng) và mã nhận kim loại thu hồi. */
-export type MetalKind = 'SILVER' | 'GOLD'
+export type MetalKind = 'SILVER' | 'GOLD' | 'COPPER'
 
-export const METAL_KIND_LABEL: Record<MetalKind, string> = { SILVER: 'Bạc', GOLD: 'Vàng' }
+export const METAL_KIND_LABEL: Record<MetalKind, string> = { SILVER: 'Bạc', GOLD: 'Vàng', COPPER: 'Đồng' }
 
 /** Loại vàng/bạc chọn lúc tạo đơn — cấu hình ở màn Danh mục. */
 export type MetalType = {
   code: string
   name: string
   kind: MetalKind
-  /** Mã BTP của phôi / hàng đạt Nguội. Vàng luôn S925. */
-  btpMetal: 'S925' | 'S999'
+  /** Mã BTP của phôi / hàng đạt Nguội. Vàng luôn S925, đồng luôn BTP Đồng (CU). */
+  btpMetal: 'S925' | 'S999' | 'CU'
   /** Tuổi vàng (K); bạc null. */
   karat: number | null
   sortOrder: number
@@ -68,10 +68,23 @@ export function metalOf(list: readonly MetalType[] | undefined, code: string | n
 
 export const isGoldMetal = (metal: MetalType | null | undefined) => metal?.kind === 'GOLD'
 
+export const isCopperMetal = (metal: MetalType | null | undefined) => metal?.kind === 'COPPER'
+
+/** Vàng / đồng: mọi kim loại thu hồi (hàng lỗi, thừa) vào một mã, không có ô S999 như bạc. */
+export const singleRecoveryMetal = (metal: MetalType | null | undefined) => isGoldMetal(metal) || isCopperMetal(metal)
+
+/** Chữ kim loại trong nhãn ô: "vàng" / "đồng" / "bạc". */
+export const metalWord = (metal: MetalType | null | undefined) =>
+  isGoldMetal(metal) ? 'vàng' : isCopperMetal(metal) ? 'đồng' : 'bạc'
+
 /**
  * Mã NVL nhận kim loại thu hồi — khớp BE `recoveredMaterialId`: vàng theo tuổi, bạc (và đơn chưa
  * chọn kim loại) vào bạc nguyên liệu S925 (A00001).
  */
 export function recoveredMaterialName(metal: MetalType | null | undefined) {
+  if (isCopperMetal(metal)) return COPPER_RECOVERED_NAME
   return isGoldMetal(metal) && metal!.karat ? `Vàng ${metal!.karat}K thu hồi` : 'Bạc nguyên liệu S925 (A00001)'
 }
+
+/** Mã NVL nhận đồng thu hồi — khớp BE `COPPER_RECOVERED_NAME`. */
+export const COPPER_RECOVERED_NAME = 'Đồng thu hồi'

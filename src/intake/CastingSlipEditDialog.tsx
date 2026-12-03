@@ -40,13 +40,14 @@ import { formatDateTime } from '../orders/catalog'
 import { CastingSlipMetalFormTable, CastingSlipMetalTable } from './CastingSlipMetalTable'
 import { SlipStatusChip } from './CastingSlipStatusChip'
 
-type MetalKey = 's999' | 'hoi' | 's925' | 'gold'
+type MetalKey = 's999' | 'hoi' | 's925' | 'gold' | 'copper'
 
 const METALS = [
   { key: 's999', gram: 'issueS999Gram', material: 'issueS999MaterialId', label: 'Bạc S999' },
   { key: 'hoi', gram: 'issueMasterAlloyGram', material: 'issueMasterAlloyMaterialId', label: 'Hội' },
   { key: 's925', gram: 'issueS925Gram', material: 'issueS925MaterialId', label: 'Bạc S925' },
   { key: 'gold', gram: 'issueGoldGram', material: 'issueGoldMaterialId', label: 'Vàng' },
+  { key: 'copper', gram: 'issueCopperGram', material: 'issueCopperMaterialId', label: 'Đồng' },
 ] as const
 
 type Values = {
@@ -308,7 +309,7 @@ export function CastingSlipEditDialog({
               {canIssue ? (
                 <>
                   <CastingSlipMetalFormTable<Values>
-                    issueNames={{ s999: 'grams.s999', hoi: 'grams.hoi', s925: 'grams.s925', gold: 'grams.gold' }}
+                    issueNames={{ s999: 'grams.s999', hoi: 'grams.hoi', s925: 'grams.s925', gold: 'grams.gold', copper: 'grams.copper' }}
                     estimate={{
                       s999: Number(view.estimateS999Gram ?? 0),
                       masterAlloy: Number(view.estimateMasterAlloyGram ?? 0),
@@ -361,6 +362,7 @@ export function CastingSlipEditDialog({
                   issueMasterAlloyGram={view.issueMasterAlloyGram}
                   issueS925Gram={view.issueS925Gram}
                   issueGoldGram={view.issueGoldGram}
+                  issueCopperGram={view.issueCopperGram}
                   issueTotalGram={view.issueTotalGram}
                   returnTotalGram={view.returnTotalGram}
                 />

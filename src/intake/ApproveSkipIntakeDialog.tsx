@@ -7,11 +7,12 @@ import { DialogForm, FormCheckbox, FormQtyField, FormRow, FormSelect, FormTextFi
 import { STAGE_LABEL, STAGES } from '../orders/catalog'
 import { StoneSpecsFields, stoneSpecsPayload, type StoneSpecs } from './StoneSpecsFields'
 import { metalOf, useMetalTypes } from '../api/metalTypes'
+import { BTP_METAL_OPTIONS, type BtpMetal } from '../api/castingSlips'
 
 type Values = StoneSpecs & {
   target: ApproveSkipTarget
   hasMold: boolean
-  btpMetal: 'S925' | 'S999'
+  btpMetal: BtpMetal
   btpWeightGram: string
   note: string
 }
@@ -42,7 +43,7 @@ export function approveSkippedSteps(target: ApproveSkipTarget, hasStone: boolean
   return [PRE_PRODUCTION, ...stages.map((stage) => STAGE_LABEL[stage])]
 }
 
-function defaults(order: IntakeOrder | null, btpMetal: 'S925' | 'S999' = 'S925'): Values {
+function defaults(order: IntakeOrder | null, btpMetal: BtpMetal = 'S925'): Values {
   return {
     target: 'WAX',
     hasMold: false,
@@ -131,14 +132,11 @@ export function ApproveSkipIntakeDialog({ order, saving, onClose, onConfirm }: P
                   Hàng lấy từ kho BTP
                 </Typography>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <FormSelect<Values, 'S925' | 'S999'>
+                  <FormSelect<Values, BtpMetal>
                     name="btpMetal"
                     label="Mã BTP"
                     required
-                    options={[
-                      { value: 'S925', label: 'BTP S925' },
-                      { value: 'S999', label: 'BTP S999' },
-                    ]}
+                    options={BTP_METAL_OPTIONS}
                     disabled={saving}
                     fullWidth
                   />

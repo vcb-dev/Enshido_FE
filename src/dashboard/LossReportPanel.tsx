@@ -193,6 +193,7 @@ export function LossReportPanel() {
         >
           <ToggleButton value="SILVER">{LOSS_METAL_LABEL.SILVER}</ToggleButton>
           <ToggleButton value="GOLD">{LOSS_METAL_LABEL.GOLD}</ToggleButton>
+          <ToggleButton value="COPPER">{LOSS_METAL_LABEL.COPPER}</ToggleButton>
         </ToggleButtonGroup>
         <ToggleButtonGroup
           size="small"

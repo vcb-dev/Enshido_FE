@@ -17,20 +17,24 @@ type Values = {
   hoi: string
   s925: string
   gold: string
+  copper: string
   s999Material: string
   hoiMaterial: string
   s925Material: string
   goldMaterial: string
+  copperMaterial: string
   images: OrderImage[]
 }
 
-type MetalKey = 's999' | 'hoi' | 's925' | 'gold'
+type MetalKey = 's999' | 'hoi' | 's925' | 'gold' | 'copper'
 
 const METALS: { key: MetalKey; material: `${MetalKey}Material`; label: string; fromEstimate: boolean }[] = [
   { key: 's999', material: 's999Material', label: 'Bạc S999', fromEstimate: true },
   { key: 'hoi', material: 'hoiMaterial', label: 'Hội', fromEstimate: true },
   { key: 's925', material: 's925Material', label: 'Bạc S925', fromEstimate: true },
   { key: 'gold', material: 'goldMaterial', label: 'Vàng', fromEstimate: true },
+  // Đồng: không có ước tính — thủ kho cân nhập tay (2026-12-03).
+  { key: 'copper', material: 'copperMaterial', label: 'Đồng', fromEstimate: false },
 ]
 
 const LAST_MATERIAL_KEY = 'casting-issue-materials'
@@ -63,12 +67,13 @@ function gramsToIssue(
   estimate: ReturnType<typeof silverEstimateFromWax>,
   goldEstimate = 0,
 ) {
-  const silver = METALS.filter((metal) => metal.key !== 'gold')
+  const silver = METALS.filter((metal) => metal.key !== 'gold' && metal.key !== 'copper')
   const entered = silver.map((metal) => optionalGram(values[metal.key]))
   const enteredTotal = entered.reduce<number>((sum, n) => sum + (n != null && !Number.isNaN(n) ? n : 0), 0)
   const estimated = [estimate.s999, estimate.masterAlloy, estimate.s925]
   return METALS.map((metal) => {
     if (metal.key === 'gold') return optionalGram(values.gold) ?? goldEstimate
+    if (metal.key === 'copper') return optionalGram(values.copper) ?? 0
     const index = silver.findIndex((row) => row.key === metal.key)
     return enteredTotal > 0 ? (entered[index] ?? 0) : estimated[index]
   })
@@ -79,10 +84,12 @@ const emptyValues = (): Values => ({
   hoi: '',
   s925: '',
   gold: '',
+  copper: '',
   s999Material: '',
   hoiMaterial: '',
   s925Material: '',
   goldMaterial: '',
+  copperMaterial: '',
   images: [],
 })
 
@@ -106,10 +113,12 @@ export function CastingSlipIssueDialog({
     issueMasterAlloyGram?: number
     issueS925Gram?: number
     issueGoldGram?: number
+    issueCopperGram?: number
     issueS999MaterialId?: string
     issueMasterAlloyMaterialId?: string
     issueS925MaterialId?: string
     issueGoldMaterialId?: string
+    issueCopperMaterialId?: string
   }) => void
 }) {
   const [uploading, setUploading] = useState(false)
@@ -139,7 +148,7 @@ export function CastingSlipIssueDialog({
     if (!slip || items.length === 0) return
     const last = readLastMaterials()
     for (const metal of METALS) {
-      if (metal.key === 'gold') continue
+      if (metal.key === 'gold' || metal.key === 'copper') continue
       if (form.getValues(metal.material)) continue
       const remembered = last[metal.key]
       if (remembered && items.some((item) => item.id === remembered)) {
@@ -148,9 +157,9 @@ export function CastingSlipIssueDialog({
     }
   }, [slip, items, form])
 
-  const [s999, hoi, s925, gold, goldMaterial, s999Material, hoiMaterial, s925Material] = useWatch({
+  const [s999, hoi, s925, gold, copper, goldMaterial, copperMaterial, s999Material, hoiMaterial, s925Material] = useWatch({
     control: form.control,
-    name: ['s999', 'hoi', 's925', 'gold', 'goldMaterial', 's999Material', 'hoiMaterial', 's925Material'],
+    name: ['s999', 'hoi', 's925', 'gold', 'copper', 'goldMaterial', 'copperMaterial', 's999Material', 'hoiMaterial', 's925Material'],
   })
   const estimate = silverEstimateFromWax(slip?.waxWeightGram)
   const selectedGold = items.find((item) => item.id === goldMaterial)
@@ -160,8 +169,8 @@ export function CastingSlipIssueDialog({
   const silverParts = [s999, hoi, s925].map(optionalGram)
   const silverEntered = silverParts.reduce<number>((sum, n) => sum + (n != null && !Number.isNaN(n) ? n : 0), 0)
   const issueTotal = silverEntered > 0 ? silverEntered : estimate.total
-  const issuing = gramsToIssue({ s999, hoi, s925, gold }, estimate, goldEstimate)
-  const materialIds = [s999Material, hoiMaterial, s925Material, goldMaterial]
+  const issuing = gramsToIssue({ s999, hoi, s925, gold, copper }, estimate, goldEstimate)
+  const materialIds = [s999Material, hoiMaterial, s925Material, goldMaterial, copperMaterial]
   const needById = needByMaterialId(materialIds, issuing)
   const issuingKey = issuing.join('|')
   const materialKey = materialIds.map((id) => id || '').join('|')
@@ -203,6 +212,7 @@ export function CastingSlipIssueDialog({
             hoi: values.hoiMaterial || undefined,
             s925: values.s925Material || undefined,
             gold: values.goldMaterial || undefined,
+            copper: values.copperMaterial || undefined,
           })
           onSave({
             images: values.images.map(({ url, publicId, width, height }) => ({ url, publicId, width, height })),
@@ -210,10 +220,12 @@ export function CastingSlipIssueDialog({
             issueMasterAlloyGram: parts[1],
             issueS925Gram: parts[2],
             issueGoldGram: parts[3],
+            issueCopperGram: parts[4],
             issueS999MaterialId: materialOf(0),
             issueMasterAlloyMaterialId: materialOf(1),
             issueS925MaterialId: materialOf(2),
             issueGoldMaterialId: materialOf(3),
+            issueCopperMaterialId: materialOf(4),
           })
         }}
       >
@@ -221,10 +233,10 @@ export function CastingSlipIssueDialog({
           <Stack spacing={2} sx={{ pt: 0.5 }}>
             <Typography variant="body2" color="text.secondary">
               Cân vật tư rồi nhập trọng lượng thực xuất — lưu xong mới in phiếu đúc, số trên phiếu khớp số trong hệ
-              thống. Để trống thì lấy trọng lượng ước tính. Ước tính vàng hiện khi chọn mã NVL vàng 10k / 14k / 18k / 24k.
+              thống. Để trống thì lấy trọng lượng ước tính. Ước tính vàng hiện khi chọn mã NVL vàng 10k / 14k / 18k / 24k. Đơn đồng: cân đồng nhập dòng Đồng và chọn mã NVL đồng.
             </Typography>
             <CastingSlipMetalFormTable<Values>
-              issueNames={{ s999: 's999', hoi: 'hoi', s925: 's925', gold: 'gold' }}
+              issueNames={{ s999: 's999', hoi: 'hoi', s925: 's925', gold: 'gold', copper: 'copper' }}
               estimate={estimate}
               goldEstimate={goldEstimate}
               goldKarat={goldKarat}
@@ -255,7 +267,7 @@ export function CastingSlipIssueDialog({
                       label={`Mã NVL ${metal.label}`}
                       options={options}
                       placeholder="Chọn mã NVL"
-                      disabled={busy || (metal.key !== 'gold' && issuing[index] <= 0)}
+                      disabled={busy || (metal.key !== 'gold' && metal.key !== 'copper' && issuing[index] <= 0)}
                       helperText={
                         selected?.availableQty != null && issuing[index] > 0
                           ? `Tồn khả dụng ${formatQty(selected.availableQty)} g`
@@ -273,7 +285,13 @@ export function CastingSlipIssueDialog({
                           )
                           if (issued[index] <= 0) return true
                           if (!value) return `Chọn mã NVL xuất cho ${metal.label}`
-                          const ids = [all.s999Material, all.hoiMaterial, all.s925Material, all.goldMaterial]
+                          const ids = [
+                            all.s999Material,
+                            all.hoiMaterial,
+                            all.s925Material,
+                            all.goldMaterial,
+                            all.copperMaterial,
+                          ]
                           const item = items.find((row) => row.id === value)
                           return (
                             insufficientIssueStockMessage({

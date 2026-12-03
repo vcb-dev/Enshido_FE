@@ -45,6 +45,7 @@ export function CastingSlipMetalTable({
   issueMasterAlloyGram,
   issueS925Gram,
   issueGoldGram,
+  issueCopperGram,
   issueTotalGram,
   returnTotalGram,
   extraRows,
@@ -58,6 +59,7 @@ export function CastingSlipMetalTable({
   issueMasterAlloyGram?: string | null
   issueS925Gram?: string | null
   issueGoldGram?: string | null
+  issueCopperGram?: string | null
   issueTotalGram?: string | null
   returnTotalGram?: string | null
   extraRows?: ReactNode
@@ -70,6 +72,9 @@ export function CastingSlipMetalTable({
     { label: 'S925 (g)', estimate: estimateS925Gram ?? null, issue: issueS925Gram ?? null },
     ...(goldIssued || goldEstimated
       ? [{ label: 'Vàng (g)', estimate: estimateGoldGram ?? null, issue: issueGoldGram ?? null }]
+      : []),
+    ...(issueCopperGram != null && issueCopperGram !== '' && Number(issueCopperGram) > 0
+      ? [{ label: 'Đồng (g)', estimate: null, issue: issueCopperGram }]
       : []),
   ]
   return (
@@ -131,7 +136,7 @@ export function CastingSlipMetalFormTable<T extends FieldValues>({
   issueTotal,
   disabled,
 }: {
-  issueNames: { s999: Path<T>; hoi: Path<T>; s925: Path<T>; gold: Path<T> }
+  issueNames: { s999: Path<T>; hoi: Path<T>; s925: Path<T>; gold: Path<T>; copper?: Path<T> }
   estimate: SilverEstimate
   goldEstimate?: number
   goldKarat?: GoldKarat | null
@@ -144,6 +149,8 @@ export function CastingSlipMetalFormTable<T extends FieldValues>({
     { label: 'Hội (g)', issue: issueNames.hoi, estimate: estimate.masterAlloy },
     { label: 'S925 (g)', issue: issueNames.s925, estimate: estimate.s925 },
     { label: 'Vàng (g)', issue: issueNames.gold, estimate: goldEstimate && goldEstimate > 0 ? goldEstimate : null },
+    // Đồng (đơn nhóm Đồng): chưa có hệ số ước tính — thủ kho cân nhập tay.
+    ...(issueNames.copper ? [{ label: 'Đồng (g)', issue: issueNames.copper, estimate: null }] : []),
   ]
   return (
     <Stack spacing={0.75}>
@@ -194,6 +201,7 @@ export function CastingSlipMetalFormTable<T extends FieldValues>({
         {goldKarat
           ? `Ước tính bạc = TL sáp × ${WAX_TO_SILVER_RATIO}. Ước tính vàng ${goldKarat}k = TL sáp × ${WAX_TO_GOLD_RATIO[goldKarat]}.`
           : `Ước tính bạc = TL sáp × ${WAX_TO_SILVER_RATIO}. Chọn mã NVL vàng (10k/14k/18k/24k) để ra ước tính vàng.`}
+        {issueNames.copper ? ' Đồng: cân rồi nhập thực xuất (chưa có ước tính).' : ''}
       </Typography>
     </Stack>
   )

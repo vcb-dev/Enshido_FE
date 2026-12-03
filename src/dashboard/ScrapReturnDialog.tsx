@@ -24,7 +24,7 @@ import {
   type ScrapWorker,
 } from '../api/lossReports'
 import { type OrderMetalType } from '../api/intakeOrders'
-import { metalOf, recoveredMaterialName, useMetalTypes } from '../api/metalTypes'
+import { COPPER_RECOVERED_NAME, metalOf, recoveredMaterialName, useMetalTypes } from '../api/metalTypes'
 import { STAGE_LABEL } from '../orders/catalog'
 import { AutocompleteInput, DateField, TrashIcon } from '../components/ui'
 import { useIsMobile } from '../hooks/useBreakpoint'
@@ -78,7 +78,9 @@ export function ScrapReturnDialog({
     ? goldType
       ? recoveredMaterialName(metalOf(metalTypes.data, goldType))
       : null
-    : recoveredMaterialName(null)
+    : metal === 'COPPER'
+      ? COPPER_RECOVERED_NAME
+      : recoveredMaterialName(null)
 
   useEffect(() => {
     if (!open) return
@@ -154,6 +156,7 @@ export function ScrapReturnDialog({
           >
             <ToggleButton value="SILVER">Mạt {LOSS_METAL_LABEL.SILVER.toLowerCase()}</ToggleButton>
             <ToggleButton value="GOLD">Mạt {LOSS_METAL_LABEL.GOLD.toLowerCase()}</ToggleButton>
+            <ToggleButton value="COPPER">Mạt {LOSS_METAL_LABEL.COPPER.toLowerCase()}</ToggleButton>
           </ToggleButtonGroup>
           {isGold ? (
             <Box>
