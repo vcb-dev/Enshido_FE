@@ -2,7 +2,14 @@ import { apiFetch } from './auth'
 import type { OrderImage } from './productionOrders'
 
 /** Hai mã của kho BTP (2026-11-16): BTP S925 cho mọi luồng, S999 khi chọn cho phôi cắt từ cây đúc. */
-export type BtpMetal = 'S925' | 'S999'
+export type BtpMetal = 'S925' | 'S999' | 'CU'
+
+/** Ba mã kho BTP — Đồng (CU) cho đơn nhóm Đồng (2026-12-03). */
+export const BTP_METAL_OPTIONS: { value: BtpMetal; label: string }[] = [
+  { value: 'S925', label: 'BTP S925' },
+  { value: 'S999', label: 'BTP S999' },
+  { value: 'CU', label: 'BTP Đồng' },
+]
 
 export type CastingSlipImage = Pick<OrderImage, 'url' | 'publicId' | 'width' | 'height'>
 
@@ -51,6 +58,8 @@ export type CastingSlip = {
   issueMasterAlloyGram: string | null
   issueS925Gram: string | null
   issueGoldGram: string | null
+  /** Đồng cấp (g) — đơn nhóm Đồng, không có ước tính. */
+  issueCopperGram?: string | null
   issueTotalGram: string
   createdByName: string | null
   /** Bạc giao chưa dùng (trả kho) = giao − bạc đã dùng. */
@@ -69,7 +78,10 @@ export type CastingSlip = {
   startedByUserId?: string | null
   /** Mã NVL đã xuất lúc cấp vật tư — chỉ có khi lấy chi tiết một phiếu. */
   issueMaterialIds?: Partial<
-    Record<'issueS999Gram' | 'issueMasterAlloyGram' | 'issueS925Gram' | 'issueGoldGram', string | null>
+    Record<
+      'issueS999Gram' | 'issueMasterAlloyGram' | 'issueS925Gram' | 'issueGoldGram' | 'issueCopperGram',
+      string | null
+    >
   >
   /** Đúc gửi ngoài xưởng — không giao thợ đúc. */
   isServiceCast: boolean
@@ -256,11 +268,13 @@ export function issueCastingSlipApi(
     issueMasterAlloyGram?: number
     issueS925Gram?: number
     issueGoldGram?: number
+    issueCopperGram?: number
     /** Mã NVL xuất cho từng dòng — bắt buộc khi dòng đó có số gram (kể cả lấy theo ước tính). */
     issueS999MaterialId?: string
     issueMasterAlloyMaterialId?: string
     issueS925MaterialId?: string
     issueGoldMaterialId?: string
+    issueCopperMaterialId?: string
   },
 ) {
   return apiFetch<CastingSlip>(`/casting-slips/${id}/issue`, {
@@ -277,10 +291,12 @@ export type UpdateCastingSlipPayload = {
   issueMasterAlloyGram?: number
   issueS925Gram?: number
   issueGoldGram?: number
+  issueCopperGram?: number
   issueS999MaterialId?: string
   issueMasterAlloyMaterialId?: string
   issueS925MaterialId?: string
   issueGoldMaterialId?: string
+  issueCopperMaterialId?: string
   castTreeWeightGram?: number
   /** Đổi mã kho BTP nhận cây — chỉ trước khi cắt cây. */
   treeBtpMetal?: BtpMetal

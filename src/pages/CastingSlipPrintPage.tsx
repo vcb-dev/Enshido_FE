@@ -256,6 +256,14 @@ function Sheet({ slip, printedBy }: { slip: CastingSlip; printedBy: string }) {
               <td style={crossed}>x</td>
             </tr>
           ) : null}
+          {slip.issueCopperGram != null && Number(slip.issueCopperGram) > 0 ? (
+            <tr>
+              <td>Đồng (g)</td>
+              <td style={right}>—</td>
+              <td style={right}>{gram(slip.issueCopperGram)}</td>
+              <td style={crossed}>x</td>
+            </tr>
+          ) : null}
           <tr>
             <td style={{ fontWeight: 700 }}>Tổng</td>
             <td style={{ ...right, fontWeight: 700 }}>{gram(slip.estimateTotalGram)}</td>

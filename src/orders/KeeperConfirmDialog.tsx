@@ -17,7 +17,7 @@ import {
 import type { StageEntry } from '../api/productionOrders'
 import { formatCt, formatQty } from '../api/inventory'
 import { type OrderMetalType } from '../api/intakeOrders'
-import { isGoldMetal, metalOf, recoveredMaterialName, useMetalTypes } from '../api/metalTypes'
+import { metalOf, metalWord, recoveredMaterialName, singleRecoveryMetal, useMetalTypes } from '../api/metalTypes'
 import { defectScopeText, formatDateShort, SILVER_LOSS_LIMITS, STAGE_LABEL } from './catalog'
 import { stone3dMismatch, stone3dShare, stoneReturnPreview } from './stoneReturn'
 import { Stone3dMismatchAlert } from './Stone3dMismatchAlert'
@@ -62,7 +62,9 @@ export function KeeperConfirmDialog({
 }) {
   const metalTypes = useMetalTypes()
   const metal = metalOf(metalTypes.data, metalType)
-  const gold = isGoldMetal(metal)
+  // Vàng / đồng: mọi phần thu hồi vào một mã theo kim loại của đơn.
+  const gold = singleRecoveryMetal(metal)
+  const word = metalWord(metal)
   const recoveredWarehouse = `Kho NVL (${recoveredMaterialName(metal)})`
   const stage = entry?.stage
   const stoneStage = stage === 'STONE_SETTING'
@@ -85,14 +87,14 @@ export function KeeperConfirmDialog({
           show: (entry.defectQty ?? 0) > 0 || Number(entry.btpRecoveredWeight ?? 0) > 0,
         },
         {
-          label: gold ? 'Nguyên liệu vàng thừa' : 'Nguyên liệu thừa S925',
+          label: gold ? `Nguyên liệu ${word} thừa` : 'Nguyên liệu thừa S925',
           qty: '—',
           weight: formatQty(entry.silverRecoveredWeight ?? '0'),
           warehouse: recoveredWarehouse,
           show: Number(entry.silverRecoveredWeight ?? 0) > 0,
         },
         {
-          label: gold ? 'Nguyên liệu vàng thừa (ô S999)' : 'Nguyên liệu thừa S999',
+          label: gold ? `Nguyên liệu ${word} thừa (ô S999)` : 'Nguyên liệu thừa S999',
           qty: '—',
           weight: formatQty(entry.scrapS999Weight ?? '0'),
           warehouse: gold ? recoveredWarehouse : 'Kho NVL (Bạc S999 thu hồi)',

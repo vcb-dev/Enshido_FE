@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 import {
   createMetalTypeApi,
   deleteMetalTypeApi,
+  COPPER_RECOVERED_NAME,
   METAL_KIND_LABEL,
   METAL_TYPES_KEY,
   updateMetalTypeApi,
@@ -32,7 +33,9 @@ import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
 
 /** Cách tính hiện trong bảng: bạc theo mã BTP, vàng theo tuổi. */
 function specText(row: Pick<MetalType, 'kind' | 'btpMetal' | 'karat'>) {
-  return row.kind === 'GOLD' ? `Tuổi ${row.karat ?? '—'}K · thu hồi “Vàng ${row.karat}K thu hồi”` : `BTP ${row.btpMetal}`
+  if (row.kind === 'GOLD') return `Tuổi ${row.karat ?? '—'}K · thu hồi “Vàng ${row.karat}K thu hồi”`
+  if (row.kind === 'COPPER') return `BTP Đồng · thu hồi “${COPPER_RECOVERED_NAME}”`
+  return `BTP ${row.btpMetal}`
 }
 
 /**
@@ -109,7 +112,7 @@ export function MetalTypesTab() {
     <Stack spacing={1} sx={{ flex: 1, minHeight: 0 }}>
       <Typography variant="body2" color="text.secondary">
         Danh sách ô Loại vàng/bạc khi tạo đơn. Nhóm, mã BTP và tuổi vàng quyết định kho BTP, mã nhận kim loại thu hồi và báo
-        cáo hao hụt Bạc / Vàng — khoá khi đã có đơn dùng. Loại đã có đơn không xoá được, chỉ Ngừng dùng (ẩn khỏi form tạo đơn).
+        cáo hao hụt Bạc / Vàng / Đồng — khoá khi đã có đơn dùng. Loại đã có đơn không xoá được, chỉ Ngừng dùng (ẩn khỏi form tạo đơn).
       </Typography>
       <DataTable
         columns={columns}
@@ -167,7 +170,7 @@ function MetalTypeDialog({
     setDraft({
       name: metal?.name ?? '',
       kind: metal?.kind ?? 'SILVER',
-      btpMetal: metal?.btpMetal ?? 'S925',
+      btpMetal: metal?.btpMetal === 'S999' ? 'S999' : 'S925',
       karat: metal?.karat != null ? String(metal.karat) : '',
       isActive: metal?.isActive ?? true,
     })
@@ -176,6 +179,7 @@ function MetalTypeDialog({
   // Đã có đơn dùng: nhóm / mã BTP / tuổi vàng khoá — khớp BE.
   const locked = (metal?.orderCount ?? 0) > 0
   const gold = draft.kind === 'GOLD'
+  const copper = draft.kind === 'COPPER'
   const karat = Number(draft.karat)
   const karatError = gold && (!Number.isInteger(karat) || karat < 1 || karat > 24)
   const ready = draft.name.trim() !== '' && !karatError
@@ -186,7 +190,7 @@ function MetalTypeDialog({
       const payload: MetalTypePayload = {
         name: draft.name.trim(),
         kind: draft.kind,
-        ...(gold ? { karat } : { btpMetal: draft.btpMetal, karat: null }),
+        ...(gold ? { karat } : copper ? { karat: null } : { btpMetal: draft.btpMetal, karat: null }),
         isActive: draft.isActive,
       }
       return metal ? updateMetalTypeApi(metal.code, payload) : createMetalTypeApi(payload)
@@ -228,12 +232,18 @@ function MetalTypeDialog({
             value={draft.kind}
             disabled={locked}
             onChange={(event) => set({ kind: event.target.value as MetalKind })}
-            helperText="Báo cáo hao hụt tách Bạc / Vàng theo nhóm này"
+            helperText="Báo cáo hao hụt tách Bạc / Vàng / Đồng theo nhóm này"
           >
             <MenuItem value="SILVER">Bạc</MenuItem>
             <MenuItem value="GOLD">Vàng</MenuItem>
+            <MenuItem value="COPPER">Đồng</MenuItem>
           </TextField>
-          {gold ? (
+          {copper ? (
+            <Typography variant="body2" color="text.secondary">
+              Phôi và hàng đạt Nguội nhập mã <b>BTP Đồng</b>; hàng lỗi, đồng thừa, mạt đồng nhập mã{' '}
+              <b>{COPPER_RECOVERED_NAME}</b> (chưa có thì tự tạo). Phiếu đúc có dòng cấp Đồng, thủ kho cân nhập tay.
+            </Typography>
+          ) : gold ? (
             <TextField
               size="small"
               label="Tuổi vàng (K)"

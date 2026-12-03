@@ -28,7 +28,7 @@ import {
 import { TableSkeleton } from '../components/ui'
 import { useIsMobile } from '../hooks/useBreakpoint'
 
-const METALS: LossMetal[] = ['SILVER', 'GOLD']
+const METALS: LossMetal[] = ['SILVER', 'GOLD', 'COPPER']
 const key = (stage: LossStage, metal: LossMetal) => `${stage}|${metal}`
 
 /** Mức hao hụt cho phép theo khâu × kim loại. Thủ kho sửa; kế toán chỉ xem. Ô trống = chưa đặt mức. */

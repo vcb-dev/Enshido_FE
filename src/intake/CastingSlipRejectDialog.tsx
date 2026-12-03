@@ -40,7 +40,9 @@ function round4(value: number) {
 
 /** Tổng vật tư đã cấp cho phiếu (bạc + hội + S925 + vàng) — trần cây hỏng nhập kho (khớp BE). */
 function issuedTotal(slip: CastingSlip) {
-  return round4(Number(slip.issueTotalGram ?? 0) + Number(slip.issueGoldGram ?? 0))
+  return round4(
+    Number(slip.issueTotalGram ?? 0) + Number(slip.issueGoldGram ?? 0) + Number(slip.issueCopperGram ?? 0),
+  )
 }
 
 /**

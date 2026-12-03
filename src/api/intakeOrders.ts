@@ -230,7 +230,7 @@ export type ApproveSkipPayload = {
   target: ApproveSkipTarget
   note: string
   /** Bỏ đúc: mã BTP lấy hàng + TL (g) cả đơn. */
-  btpMetal?: 'S925' | 'S999'
+  btpMetal?: 'S925' | 'S999' | 'CU'
   btpWeightGram?: number
   stoneCount3dPerPiece?: number | null
   stoneWeight3dPerPieceGram?: number | null

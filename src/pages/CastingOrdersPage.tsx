@@ -240,10 +240,12 @@ export function CastingOrdersPage() {
       issueMasterAlloyGram?: number
       issueS925Gram?: number
       issueGoldGram?: number
+      issueCopperGram?: number
       issueS999MaterialId?: string
       issueMasterAlloyMaterialId?: string
       issueS925MaterialId?: string
       issueGoldMaterialId?: string
+      issueCopperMaterialId?: string
     }) => {
       const { slip, ...payload } = vars
       // Chuyển nguyên payload của dialog — liệt kê tay từng trường từng làm rơi mất mã NVL xuất
@@ -886,6 +888,7 @@ export function CastingSlipViewDialog({
               issueMasterAlloyGram={view.issueMasterAlloyGram}
               issueS925Gram={view.issueS925Gram}
               issueGoldGram={view.issueGoldGram}
+              issueCopperGram={view.issueCopperGram}
               issueTotalGram={view.issueTotalGram}
               returnTotalGram={view.returnTotalGram}
               extraRows={
