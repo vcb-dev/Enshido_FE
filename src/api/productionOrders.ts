@@ -260,6 +260,9 @@ export type StoneLine = {
   returnedWeight: string | null
   /** Viên thừa quy theo tỷ lệ TL. */
   returnedCount: number | null
+  /** Đá thợ làm vỡ / hỏng QC ghi (g, viên) — không về kho, xuất cùng phần đã dùng. */
+  brokenWeight?: string | null
+  brokenCount?: number | null
   /** Viên đã xuất kho — có khi thủ kho đã xác nhận. */
   usedCount: number | null
   /** Số lần thợ xin thêm mã này. */
@@ -672,7 +675,14 @@ export type ReturnPayload = {
   /** Khâu Vào đá: số viên đá thợ trả lại — chỉ cho dòng cấp cũ không cân gói. */
   returnedStoneCount?: number | null
   /** Khâu Vào đá của phiếu con: TL gói đá thừa theo mã (g); mã không gửi = không thừa. */
-  returnedStones?: Array<{ materialId: string; weight: string; count?: number }>
+  returnedStones?: Array<{
+    materialId: string
+    weight: string
+    count?: number
+    /** Đá vỡ / hỏng (g) — bỏ luôn, không về kho, không tính là đá gắn. */
+    brokenWeight?: string
+    brokenCount?: number
+  }>
   /** Nguội / Vào đá của phiếu con: SL hàng lỗi QC tách ra. */
   defectQty?: number | null
   /** Lý do hàng lỗi (tuỳ chọn; bắt buộc khi lỗi hết ở khâu không qua thủ kho). */
