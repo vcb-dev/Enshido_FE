@@ -23,12 +23,8 @@ import {
   type LossMetal,
   type ScrapWorker,
 } from '../api/lossReports'
-import {
-  GOLD_METAL_TYPES,
-  ORDER_METAL_TYPE_LABELS,
-  type OrderMetalType,
-  recoveredMaterialName,
-} from '../api/intakeOrders'
+import { type OrderMetalType } from '../api/intakeOrders'
+import { metalOf, recoveredMaterialName, useMetalTypes } from '../api/metalTypes'
 import { STAGE_LABEL } from '../orders/catalog'
 import { AutocompleteInput, DateField, TrashIcon } from '../components/ui'
 import { useIsMobile } from '../hooks/useBreakpoint'
@@ -70,7 +66,19 @@ export function ScrapReturnDialog({
   const [rows, setRows] = useState<Row[]>([newRow()])
   const metalLabel = LOSS_METAL_LABEL[metal].toLowerCase()
   const isGold = metal === 'GOLD'
-  const materialName = isGold ? (goldType ? recoveredMaterialName(goldType) : null) : recoveredMaterialName(null)
+  const metalTypes = useMetalTypes()
+  // Mạt vàng: mỗi tuổi vàng một mã thu hồi — gộp các loại vàng cùng tuổi thành một nút.
+  const goldTypes = (metalTypes.data ?? []).filter(
+    (item, index, list) =>
+      item.kind === 'GOLD' &&
+      item.karat != null &&
+      list.findIndex((other) => other.kind === 'GOLD' && other.karat === item.karat) === index,
+  )
+  const materialName = isGold
+    ? goldType
+      ? recoveredMaterialName(metalOf(metalTypes.data, goldType))
+      : null
+    : recoveredMaterialName(null)
 
   useEffect(() => {
     if (!open) return
@@ -158,9 +166,9 @@ export function ScrapReturnDialog({
                 value={goldType}
                 onChange={(_, value: OrderMetalType | null) => value && setGoldType(value)}
               >
-                {GOLD_METAL_TYPES.map((type) => (
-                  <ToggleButton key={type} value={type}>
-                    {ORDER_METAL_TYPE_LABELS[type]}
+                {goldTypes.map((type) => (
+                  <ToggleButton key={type.code} value={type.code}>
+                    {type.karat}K
                   </ToggleButton>
                 ))}
               </ToggleButtonGroup>

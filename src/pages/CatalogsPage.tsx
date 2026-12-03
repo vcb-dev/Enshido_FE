@@ -35,6 +35,7 @@ import { useCrudDialog } from '../hooks/useCrudDialog'
 import { useDeleteRowDialog } from '../hooks/useDeleteRowDialog'
 import { paginate, useTableParams } from '../hooks/useTableParams'
 import { ConfirmDeleteDialog } from '../warehouses/ConfirmDeleteDialog'
+import { MetalTypesTab } from '../warehouses/MetalTypesTab'
 import { SuppliersTab } from '../warehouses/SuppliersTab'
 import { ToolGroupsTab } from '../warehouses/tools/ToolGroupsTab'
 import { useAuth } from '../auth/AuthContext'
@@ -106,11 +107,11 @@ const BTP_COPY: Copy = {
   deleteChildHint: (name) => `Xóa “${name}”? BTP đang dùng sẽ để trống trường này.`,
 }
 
-type CatalogsTab = CatalogKind | 'TOOL_GROUPS' | 'SUPPLIERS'
+type CatalogsTab = CatalogKind | 'TOOL_GROUPS' | 'SUPPLIERS' | 'METAL_TYPES'
 
 export function CatalogsPage() {
   const { user } = useAuth()
-  // Thủ kho không có ô tích màn Danh mục chỉ vào được tab Nhà cung cấp.
+  // Thủ kho không có ô tích màn Danh mục chỉ vào được tab Nhà cung cấp và Loại vàng/bạc.
   const fullAccess = can(user, Permission.SCREEN_CATALOGS)
   const [tab, setTab] = useState<CatalogsTab>(fullAccess ? 'CATALOG' : 'SUPPLIERS')
   const copy = tab === 'OTHER' ? BTP_COPY : NVL_COPY
@@ -118,12 +119,20 @@ export function CatalogsPage() {
     return (
       <Stack spacing={2} sx={{ minHeight: 0, flex: 1 }}>
         <Stack spacing={0.5}>
-          <Typography variant="h5">Nhà cung cấp</Typography>
+          <Typography variant="h5">Danh mục</Typography>
           <Typography variant="body2" color="text.secondary">
-            Danh sách NCC cho ô NCC khi nhập kho.
+            Nhà cung cấp cho ô NCC khi nhập kho, loại vàng/bạc cho form Tạo đơn.
           </Typography>
         </Stack>
-        <SuppliersTab />
+        <Tabs
+          value={tab === 'METAL_TYPES' ? 'METAL_TYPES' : 'SUPPLIERS'}
+          onChange={(_event, next: CatalogsTab) => setTab(next)}
+          sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none', fontWeight: 600 } }}
+        >
+          <Tab value="SUPPLIERS" label="Nhà cung cấp" />
+          <Tab value="METAL_TYPES" label="Loại vàng/bạc" />
+        </Tabs>
+        {tab === 'METAL_TYPES' ? <MetalTypesTab /> : <SuppliersTab />}
       </Stack>
     )
   }
@@ -132,7 +141,7 @@ export function CatalogsPage() {
       <Stack spacing={0.5}>
         <Typography variant="h5">Danh mục</Typography>
         <Typography variant="body2" color="text.secondary">
-          Tách riêng danh mục NVL, danh mục BTP, nhóm tài sản (kho dụng cụ) và nhà cung cấp vì mỗi kho dùng bộ giá trị khác nhau.
+          Tách riêng danh mục NVL, danh mục BTP, nhóm tài sản (kho dụng cụ), nhà cung cấp và loại vàng/bạc vì mỗi nơi dùng bộ giá trị khác nhau.
         </Typography>
       </Stack>
       <Tabs
@@ -148,11 +157,14 @@ export function CatalogsPage() {
         <Tab value="OTHER" label="Danh mục BTP" />
         <Tab value="TOOL_GROUPS" label="Nhóm tài sản" />
         <Tab value="SUPPLIERS" label="Nhà cung cấp" />
+        <Tab value="METAL_TYPES" label="Loại vàng/bạc" />
       </Tabs>
       {tab === 'TOOL_GROUPS' ? (
         <ToolGroupsTab />
       ) : tab === 'SUPPLIERS' ? (
         <SuppliersTab />
+      ) : tab === 'METAL_TYPES' ? (
+        <MetalTypesTab />
       ) : (
         <CatalogTreePage key={tab} copy={copy} />
       )}

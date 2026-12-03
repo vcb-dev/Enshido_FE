@@ -25,7 +25,7 @@ import {
   TextInput,
 } from '../components/ui'
 import { useOperatorName } from '../hooks/useOperatorName'
-import { isGoldMetal, recoveredMaterialName } from '../api/intakeOrders'
+import { isGoldMetal, metalOf, recoveredMaterialName, useMetalTypes } from '../api/metalTypes'
 import {
   HandoverMaterialsField,
   handoverLinePayload,
@@ -432,8 +432,10 @@ export function KcsReturnDialog({
   const operatorName = useOperatorName()
   const [uploading, setUploading] = useState(false)
   // Đơn vàng: nguyên liệu thừa nhập mã vàng thu hồi đúng tuổi, không có S999.
-  const gold = isGoldMetal(order.metalType)
-  const recoveredName = recoveredMaterialName(order.metalType)
+  const metalTypes = useMetalTypes()
+  const metal = metalOf(metalTypes.data, order.metalType)
+  const gold = isGoldMetal(metal)
+  const recoveredName = recoveredMaterialName(metal)
   const spareLabel = gold ? 'Nguyên liệu vàng thừa (g)' : 'Nguyên liệu thừa S925 (g)'
   /** Nguội / Vào đá: QC chọn kết quả trước — form chỉ hiện ô của kết quả đó. */
   const [outcome, setOutcome] = useState<QcOutcome>('ok')

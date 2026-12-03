@@ -11,13 +11,12 @@ import {
   getIntakePlacedByOptionsApi,
   listIntakeOrdersApi,
   updateIntakeOrderApi,
-  ORDER_METAL_TYPES,
-  ORDER_METAL_TYPE_LABELS,
   type IntakeOrder,
   type IntakeOrderStatus,
   type OrderMetalType,
   type UpsertIntakeOrderPayload,
 } from '../api/intakeOrders'
+import { metalName, useMetalTypes } from '../api/metalTypes'
 import type { OrderImage, ProductionRequestType } from '../api/productionOrders'
 import {
   afterIntakeCreated,
@@ -279,6 +278,7 @@ export function IntakeOrdersPage() {
     onError: (error: Error) => toast.error(error.message),
   })
 
+  const metalTypes = useMetalTypes()
   const columns = useMemo<Column<IntakeOrder>[]>(
     () => [
       {
@@ -358,7 +358,7 @@ export function IntakeOrdersPage() {
         key: 'metalType',
         header: 'Loại vàng/bạc',
         width: 120,
-        render: (row) => (row.metalType ? ORDER_METAL_TYPE_LABELS[row.metalType] : '—'),
+        render: (row) => metalName(metalTypes.data, row.metalType),
       },
       { key: 'qty', header: 'SL lên đơn', width: 100, align: 'right', render: (row) => row.qty },
       {
@@ -458,6 +458,7 @@ export function IntakeOrdersPage() {
       params.search,
       params.status,
       placedByOptions.data,
+      metalTypes.data,
       table,
     ],
   )
@@ -556,6 +557,11 @@ function IntakeOrderFormDialog({
 }) {
   const form = useAppForm<FormValues>({ defaultValues: EMPTY })
   const { user } = useAuth()
+  const metalTypes = useMetalTypes()
+  // Loại đang dùng, cộng loại đã ngừng dùng mà đơn đang sửa vẫn giữ (đơn cũ).
+  const metalOptions = (metalTypes.data ?? [])
+    .filter((item) => item.isActive || item.code === row?.metalType)
+    .map((item) => ({ value: item.code, label: item.isActive ? item.name : `${item.name} (ngừng dùng)` }))
   const [uploadingDetail, setUploadingDetail] = useState(false)
   const onDetailUploading = useCallback((busy: boolean) => setUploadingDetail(busy), [])
 
@@ -663,10 +669,7 @@ function IntakeOrderFormDialog({
             label="Loại vàng/bạc"
             required={!row}
             clearable
-            options={ORDER_METAL_TYPES.map((type) => ({
-              value: type,
-              label: ORDER_METAL_TYPE_LABELS[type],
-            }))}
+            options={metalOptions}
           />
           <FormTextField<FormValues>
             name="productName"
