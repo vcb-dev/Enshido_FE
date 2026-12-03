@@ -390,7 +390,7 @@ type ReturnValues = {
   scrapS999Weight: string
   /** Vào đá của phiếu con: TL gói đá thừa theo từng mã đã cấp (ct — gửi API đổi ra g). */
   /** `count`: số viên thừa QC đếm — chỉ mã cấp kèm số viên; mã chỉ cấp theo ct để trống. */
-  returnedStones: Array<{ materialId: string; weight: string; count: string }>
+  returnedStones: Array<{ materialId: string; weight: string; count: string; brokenWeight: string; brokenCount: string }>
   /** Vào đá: số viên trả lại của dòng cấp cũ không cân gói. */
   legacyReturnedCount: string
   note: string
@@ -409,6 +409,8 @@ function returnedStonesOf(entry: StageEntry) {
     materialId: line.materialId,
     weight: entry.returnedAt ? gramToCt(line.returnedWeight) : '',
     count: entry.returnedAt && line.stoneCount != null && line.returnedCount != null ? String(line.returnedCount) : '',
+    brokenWeight: entry.returnedAt && line.brokenWeight ? gramToCt(line.brokenWeight) : '',
+    brokenCount: entry.returnedAt && line.brokenCount != null ? String(line.brokenCount) : '',
   }))
 }
 
@@ -574,6 +576,8 @@ export function KcsReturnDialog({
   const legacyReturnedCount = useWatch({ control: form.control, name: 'legacyReturnedCount' })
   /** Tổng TL gói đá thừa QC đang nhập (g) — ô nhập theo ct. */
   const returnedPackGram = returnedStones.reduce((sum, line) => sum + Number(line.weight || 0), 0) / CT_PER_GRAM
+  /** Tổng TL đá vỡ QC nhập (g) — không gắn lên hàng, nên trừ khỏi đá gắn như gói thừa (khớp BE). */
+  const brokenGram = returnedStones.reduce((sum, line) => sum + Number(line.brokenWeight || 0), 0) / CT_PER_GRAM
   /**
    * TL đá gắn lên BTP = đá thực tế giao (TL đá cấp − gói thừa) — cùng cách BE tính lúc QC lưu.
    * QC cân cả cụm bạc + đá nên mốc so là bạc vào khâu + TL đá gắn.
@@ -584,7 +588,7 @@ export function KcsReturnDialog({
           handedGram:
             entry.handedStoneWeight != null || entry.issuedStoneWeight != null ? stoneHandedWeight : null,
           allWeighed: entry.stoneLines.length > 0 && legacyStones.length === 0,
-          returnedPackGram,
+          returnedPackGram: returnedPackGram + brokenGram,
           stonesHanded:
             entry.handedStoneCount != null || entry.issuedStoneCount > 0
               ? Math.max(
@@ -592,7 +596,7 @@ export function KcsReturnDialog({
                   (entry.handedStoneCount ?? 0) + entry.issuedStoneCount - (entry.stoneReturnedEarlyCount ?? 0),
                 )
               : null,
-          returnedCount: Number(legacyReturnedCount || 0),
+          returnedCount: Number(legacyReturnedCount || 0) + returnedStones.reduce((sum, line) => sum + Number(line.brokenCount || 0), 0),
           earlyReturnedGram: Number(entry.stoneReturnedEarlyWeight ?? 0),
         })
       : null
@@ -600,7 +604,7 @@ export function KcsReturnDialog({
   /** Đá thực tế gắn lên (g) = TL gói đang giữ − gói thừa QC nhập; có dòng cấp cũ không cân gói thì bỏ. */
   const stoneActualGram =
     weighedStones.length > 0 && legacyStones.length === 0
-      ? Math.max(0, weighedStones.reduce((sum, line) => sum + Number(line.weight), 0) - returnedPackGram)
+      ? Math.max(0, weighedStones.reduce((sum, line) => sum + Number(line.weight), 0) - returnedPackGram - brokenGram)
       : null
   /** TL đá 3D (chia theo SL giao) lệch xa đá thực tế → nhắc rà lại file 3D hoặc gói đá thừa. */
   const stone3dWarning =
@@ -733,11 +737,17 @@ export function KcsReturnDialog({
       ...(stoneStage && entry?.stoneLines.length
         ? {
             returnedStones: values.returnedStones
-              .filter((line) => Number(line.weight) > 0)
+              .filter((line) => Number(line.weight) > 0 || Number(line.brokenWeight) > 0)
               .map((line) => ({
                 materialId: line.materialId,
-                weight: ctToGram(line.weight),
+                weight: Number(line.weight) > 0 ? ctToGram(line.weight) : '0',
                 ...(line.count !== '' ? { count: Number(line.count) } : {}),
+                ...(Number(line.brokenWeight) > 0
+                  ? {
+                      brokenWeight: ctToGram(line.brokenWeight),
+                      ...(line.brokenCount !== '' ? { brokenCount: Number(line.brokenCount) } : {}),
+                    }
+                  : {}),
               })),
             returnedStoneCount: legacyStones.length ? Number(values.legacyReturnedCount || 0) : null,
           }
@@ -863,7 +873,7 @@ export function KcsReturnDialog({
       {weighedStones.length || legacyStones.length ? (
         <Box sx={{ p: 1.25, border: '1px solid #e9e0d4', borderRadius: 1 }}>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>
-            Đá thừa (cân gói, không thừa để trống)
+            Đá thừa / đá vỡ (cân gói, không có để trống)
           </Typography>
           {weighedStones.map((line, index) => {
             // Ô nhập theo ct, gói cấp lưu theo g.
@@ -874,6 +884,9 @@ export function KcsReturnDialog({
             const hasCount = line.stoneCount != null
             const countText = returnedStones[index]?.count ?? ''
             const countNum = countText !== '' ? Number(countText) : null
+            const brokenCt = Number(returnedStones[index]?.brokenWeight || 0)
+            const brokenCountText = returnedStones[index]?.brokenCount ?? ''
+            const brokenNum = brokenCountText !== '' ? Number(brokenCountText) : 0
             return (
               <FormRow key={line.materialId} columns={2}>
                 <Box sx={{ alignSelf: 'center' }}>
@@ -899,7 +912,11 @@ export function KcsReturnDialog({
                     }
                     rules={{
                       validate: (value) =>
-                        !value || Number(value) <= packCt || `Không quá ${formatCt(line.weight)} đã cấp`,
+                        !value ||
+                        Number(value) + brokenCt <= packCt + 1e-9 ||
+                        (brokenCt > 0
+                          ? `Gói thừa + đá vỡ không quá ${formatCt(line.weight)} đã cấp`
+                          : `Không quá ${formatCt(line.weight)} đã cấp`),
                     }}
                   />
                   {hasCount ? (
@@ -911,8 +928,8 @@ export function KcsReturnDialog({
                       transform={(value) => value.replace(/[^\d]/g, '')}
                       required={returned > 0}
                       helperText={
-                        countNum != null && countNum <= line.stoneCount!
-                          ? `Đã cấp ${line.stoneCount} viên · dùng ${line.stoneCount! - countNum} viên`
+                        countNum != null && countNum + brokenNum <= line.stoneCount!
+                          ? `Đã cấp ${line.stoneCount} viên · gắn ${line.stoneCount! - countNum - brokenNum} viên${brokenNum ? ` · vỡ ${brokenNum}` : ''}`
                           : `Đã cấp ${line.stoneCount} viên — đếm số viên còn thừa`
                       }
                       // `required` đổi theo TL gói thừa — react-hook-form giữ luật cũ, nên luật thật nằm ở validate.
@@ -924,12 +941,52 @@ export function KcsReturnDialog({
                           const n = Number(value)
                           if (!Number.isInteger(n) || n < 0) return 'Số viên không hợp lệ'
                           if (n > line.stoneCount!) return `Không quá ${line.stoneCount} viên đã cấp`
+                          if (n + brokenNum > line.stoneCount!) {
+                            return `Thừa + vỡ không quá ${line.stoneCount} viên đã cấp`
+                          }
                           if (n > 0 && weight <= 0) return 'Có viên thừa thì phải cân TL gói thừa'
                           return true
                         },
                       }}
                     />
                   ) : null}
+                  <FormRow columns={hasCount ? 2 : 1}>
+                    <FormQtyField<ReturnValues>
+                      name={`returnedStones.${index}.brokenWeight`}
+                      label="Đá vỡ / hỏng (ct)"
+                      helperText="Không về kho, không tính là đá gắn — không vỡ để trống"
+                      rules={{
+                        validate: (value) =>
+                          !value ||
+                          Number(value) + returned <= packCt + 1e-9 ||
+                          `Gói thừa + đá vỡ không quá ${formatCt(line.weight)} đã cấp`,
+                      }}
+                    />
+                    {hasCount ? (
+                      <FormTextField<ReturnValues>
+                        name={`returnedStones.${index}.brokenCount`}
+                        label="Số viên vỡ"
+                        type="number"
+                        slotProps={{ htmlInput: { min: 0, step: 1 } }}
+                        transform={(value) => value.replace(/[^\d]/g, '')}
+                        required={brokenCt > 0}
+                        rules={{
+                          required: false,
+                          validate: (value) => {
+                            const weight = Number(form.getValues(`returnedStones.${index}.brokenWeight`) || 0)
+                            if (value === '' || value == null) return weight > 0 ? 'Nhập số viên vỡ' : true
+                            const n = Number(value)
+                            if (!Number.isInteger(n) || n < 0) return 'Số viên không hợp lệ'
+                            if (n > 0 && weight <= 0) return 'Có viên vỡ thì cân TL đá vỡ'
+                            if (n + (countNum ?? 0) > line.stoneCount!) {
+                              return `Thừa + vỡ không quá ${line.stoneCount} viên đã cấp`
+                            }
+                            return true
+                          },
+                        }}
+                      />
+                    ) : null}
+                  </FormRow>
                 </Stack>
               </FormRow>
             )

@@ -180,7 +180,7 @@ export function KeeperConfirmDialog({
             {stoneStage && entry.stoneLines.length ? (
               <Stack spacing={0.5}>
                 <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                  Đá xuất kho NVL (theo TL gói thừa QC cân)
+                  Đá xuất kho NVL (cấp − gói thừa; đá vỡ xuất bỏ luôn)
                 </Typography>
                 <Table size="small" sx={{ '& td, & th': { px: 1, py: 0.5 } }}>
                   <TableHead>
@@ -188,6 +188,7 @@ export function KeeperConfirmDialog({
                       <TableCell>Mã đá</TableCell>
                       <TableCell sx={NUM}>Cấp</TableCell>
                       <TableCell sx={NUM}>Gói thừa</TableCell>
+                      <TableCell sx={NUM}>Vỡ (bỏ)</TableCell>
                       <TableCell sx={NUM}>Xuất</TableCell>
                     </TableRow>
                   </TableHead>
@@ -229,6 +230,14 @@ export function KeeperConfirmDialog({
                             {line.returnedCount != null ? (
                               <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                                 ≈ {line.returnedCount} viên
+                              </Typography>
+                            ) : null}
+                          </TableCell>
+                          <TableCell sx={NUM}>
+                            {line.brokenWeight ? formatCt(line.brokenWeight) : '—'}
+                            {line.brokenCount ? (
+                              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                {line.brokenCount} viên
                               </Typography>
                             ) : null}
                           </TableCell>
