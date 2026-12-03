@@ -61,21 +61,27 @@ function saveLastMaterials(value: Partial<Record<MetalKey, string>>) {
   }
 }
 
-/** Bạc/hội: có nhập thực xuất thì theo số nhập, không thì theo ước tính. Vàng: chọn mã K thì lấy ước tính, có nhập thì theo số nhập. */
-function gramsToIssue(
+/**
+ * Bạc/hội: có nhập thực xuất thì theo số nhập, không thì theo ước tính — trừ phiếu cấp vàng / đồng
+ * (có số gram, hoặc đã chọn mã vàng) để trống bạc thì không cấp bạc (khớp BE `resolveIssuedGrams`).
+ * Vàng: chọn mã K thì lấy ước tính, có nhập thì theo số nhập. Đồng: theo số nhập.
+ */
+export function gramsToIssue(
   values: Pick<Values, MetalKey>,
   estimate: ReturnType<typeof silverEstimateFromWax>,
   goldEstimate = 0,
+  goldChosen = false,
 ) {
   const silver = METALS.filter((metal) => metal.key !== 'gold' && metal.key !== 'copper')
   const entered = silver.map((metal) => optionalGram(values[metal.key]))
   const enteredTotal = entered.reduce<number>((sum, n) => sum + (n != null && !Number.isNaN(n) ? n : 0), 0)
   const estimated = [estimate.s999, estimate.masterAlloy, estimate.s925]
+  const otherMetal = goldChosen || (optionalGram(values.gold) ?? 0) > 0 || (optionalGram(values.copper) ?? 0) > 0
   return METALS.map((metal) => {
     if (metal.key === 'gold') return optionalGram(values.gold) ?? goldEstimate
     if (metal.key === 'copper') return optionalGram(values.copper) ?? 0
     const index = silver.findIndex((row) => row.key === metal.key)
-    return enteredTotal > 0 ? (entered[index] ?? 0) : estimated[index]
+    return enteredTotal > 0 || otherMetal ? (entered[index] ?? 0) : estimated[index]
   })
 }
 
@@ -168,8 +174,9 @@ export function CastingSlipIssueDialog({
   const goldEstimate = goldEstimateFromWax(slip?.waxWeightGram, goldKarat)
   const silverParts = [s999, hoi, s925].map(optionalGram)
   const silverEntered = silverParts.reduce<number>((sum, n) => sum + (n != null && !Number.isNaN(n) ? n : 0), 0)
-  const issueTotal = silverEntered > 0 ? silverEntered : estimate.total
-  const issuing = gramsToIssue({ s999, hoi, s925, gold, copper }, estimate, goldEstimate)
+  const issuing = gramsToIssue({ s999, hoi, s925, gold, copper }, estimate, goldEstimate, Boolean(goldMaterial))
+  // Tổng bạc thực xuất (phiếu vàng / đồng để trống bạc thì 0).
+  const issueTotal = silverEntered > 0 ? silverEntered : issuing.slice(0, 3).reduce((sum, n) => sum + n, 0)
   const materialIds = [s999Material, hoiMaterial, s925Material, goldMaterial, copperMaterial]
   const needById = needByMaterialId(materialIds, issuing)
   const issuingKey = issuing.join('|')
@@ -204,7 +211,12 @@ export function CastingSlipIssueDialog({
           if (parts.some((n) => n != null && Number.isNaN(n))) return
           const goldItem = items.find((item) => item.id === values.goldMaterial)
           const karat = goldItem?.goldKarat ?? goldKaratFromLabel(goldItem?.sku, goldItem?.name) ?? null
-          const issued = gramsToIssue(values, estimate, goldEstimateFromWax(slip?.waxWeightGram, karat))
+          const issued = gramsToIssue(
+            values,
+            estimate,
+            goldEstimateFromWax(slip?.waxWeightGram, karat),
+            Boolean(values.goldMaterial),
+          )
           const materialOf = (index: number) =>
             issued[index] > 0 ? values[METALS[index].material] || undefined : undefined
           saveLastMaterials({
@@ -233,7 +245,7 @@ export function CastingSlipIssueDialog({
           <Stack spacing={2} sx={{ pt: 0.5 }}>
             <Typography variant="body2" color="text.secondary">
               Cân vật tư rồi nhập trọng lượng thực xuất — lưu xong mới in phiếu đúc, số trên phiếu khớp số trong hệ
-              thống. Để trống thì lấy trọng lượng ước tính. Ước tính vàng hiện khi chọn mã NVL vàng 10k / 14k / 18k / 24k. Đơn đồng: cân đồng nhập dòng Đồng và chọn mã NVL đồng.
+              thống. Để trống thì lấy trọng lượng ước tính — riêng phiếu vàng / đồng để trống bạc thì không cấp bạc. Ước tính vàng hiện khi chọn mã NVL vàng 10k / 14k / 18k / 24k. Đơn đồng: cân đồng nhập dòng Đồng và chọn mã NVL đồng.
             </Typography>
             <CastingSlipMetalFormTable<Values>
               issueNames={{ s999: 's999', hoi: 'hoi', s925: 's925', gold: 'gold', copper: 'copper' }}
@@ -282,6 +294,7 @@ export function CastingSlipIssueDialog({
                             all,
                             estimate,
                             goldEstimateFromWax(slip?.waxWeightGram, karat),
+                            Boolean(all.goldMaterial),
                           )
                           if (issued[index] <= 0) return true
                           if (!value) return `Chọn mã NVL xuất cho ${metal.label}`
