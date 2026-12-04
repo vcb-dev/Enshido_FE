@@ -8,6 +8,8 @@ import {
   approveSkipIntakeOrderApi,
   attachIntakeModel3dApi,
   rejectIntakeOrderApi,
+  cancelIntakeOrderApi,
+  intakeCanCancel,
   submitIntakeProductSpecsApi,
   updateIntakeWaxWeightApi,
   getIntakePipelineListsApi,
@@ -157,6 +159,7 @@ export function ProductionOrdersPage() {
   const [approveTarget, setApproveTarget] = useState<IntakeOrder | null>(null)
   const [approveSkipTarget, setApproveSkipTarget] = useState<IntakeOrder | null>(null)
   const [rejectTarget, setRejectTarget] = useState<IntakeOrder | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<IntakeOrder | null>(null)
   const [model3dTarget, setModel3dTarget] = useState<IntakeOrder | null>(null)
   const [productSpecsTarget, setProductSpecsTarget] = useState<IntakeOrder | null>(null)
   const [waxWeightTarget, setWaxWeightTarget] = useState<IntakeOrder | null>(null)
@@ -452,6 +455,18 @@ export function ProductionOrdersPage() {
     },
     onError: (error: Error) => toast.error(error.message),
   })
+  const cancelIntake = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      cancelIntakeOrderApi(id, { reason }),
+    onSuccess: (order) => {
+      setCancelTarget(null)
+      afterIntakeRejected(queryClient, order)
+      void queryClient.invalidateQueries({ queryKey: ['intake-orders'] })
+      void queryClient.invalidateQueries({ queryKey: ['production-orders'] })
+      toast.success(`Đã huỷ đơn ${order.code}`)
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
   const submitProductSpecs = useMutation({
     mutationFn: ({
       id,
@@ -518,6 +533,7 @@ export function ProductionOrdersPage() {
           onIntakeApprove: (row) => setApproveTarget(row),
           onIntakeApproveSkip: (row) => setApproveSkipTarget(row),
           onIntakeReject: (row) => setRejectTarget(row),
+          onIntakeCancel: (row) => setCancelTarget(row),
           onIntakeUpdate: (row) => setModel3dTarget(row),
           onIntakeProductSpecs: (row) => setProductSpecsTarget(row),
           onIntakeWaxWeight: (row) => setWaxWeightTarget(row),
@@ -751,6 +767,16 @@ export function ProductionOrdersPage() {
         }}
       />
       <RejectIntakeDialog
+        order={cancelTarget}
+        mode="cancel"
+        saving={cancelIntake.isPending}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={(reason) => {
+          if (!cancelTarget) return
+          void cancelIntake.mutateAsync({ id: cancelTarget.id, reason: reason || undefined })
+        }}
+      />
+      <RejectIntakeDialog
         order={rejectTarget}
         saving={rejectIntake.isPending}
         onClose={() => setRejectTarget(null)}
@@ -802,13 +828,28 @@ export function ProductionOrdersPage() {
 function renderIntakeWorkflowAction(order: IntakeOrder, actions: Parameters<typeof renderIntakeWorkflowStep>[1]) {
   const step = renderIntakeWorkflowStep(order, actions)
   const canEdit = intakeCanEditWaxWeight(order) && (order.hasMold ? actions.can.wax : actions.can.model3d)
-  if (!canEdit) return step
+  // Khách huỷ khi đơn mới ở bước 3D / sáp (chưa lên phiếu đúc) — thủ kho / admin.
+  const canCancel = actions.can.approve && intakeCanCancel(order)
+  if (!canEdit && !canCancel) return step
   return (
     <Stack spacing={0.5} sx={{ alignItems: 'center' }}>
       {step}
-      <Button size="small" variant="text" onClick={() => actions.onIntakeWaxWeight(order)} sx={actionTextButtonSx}>
-        Sửa TL / ảnh sáp
-      </Button>
+      {canEdit ? (
+        <Button size="small" variant="text" onClick={() => actions.onIntakeWaxWeight(order)} sx={actionTextButtonSx}>
+          Sửa TL / ảnh sáp
+        </Button>
+      ) : null}
+      {canCancel ? (
+        <Button
+          size="small"
+          variant="text"
+          color="error"
+          onClick={() => actions.onIntakeCancel(order)}
+          sx={actionTextButtonSx}
+        >
+          Huỷ đơn
+        </Button>
+      ) : null}
     </Stack>
   )
 }
@@ -819,6 +860,7 @@ function renderIntakeWorkflowStep(
     onIntakeApprove: (row: IntakeOrder) => void
     onIntakeApproveSkip: (row: IntakeOrder) => void
     onIntakeReject: (row: IntakeOrder) => void
+    onIntakeCancel: (row: IntakeOrder) => void
     onIntakeUpdate: (row: IntakeOrder) => void
     onIntakeProductSpecs: (row: IntakeOrder) => void
     onIntakeWaxWeight: (row: IntakeOrder) => void
@@ -1056,6 +1098,7 @@ function orderColumns(
     onIntakeApprove: (row: IntakeOrder) => void
     onIntakeApproveSkip: (row: IntakeOrder) => void
     onIntakeReject: (row: IntakeOrder) => void
+    onIntakeCancel: (row: IntakeOrder) => void
     onIntakeUpdate: (row: IntakeOrder) => void
     onIntakeProductSpecs: (row: IntakeOrder) => void
     onIntakeWaxWeight: (row: IntakeOrder) => void
