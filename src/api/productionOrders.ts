@@ -1591,6 +1591,39 @@ export type WorkerPerformance = {
 }
 
 /** `from` / `to` dạng YYYY-MM-DD, tính cả hai đầu. */
+/** Đá vỡ (TL g, số viên — null khi mã chỉ tính ct). */
+export type BrokenStoneCell = { count: number; weight: string }
+
+/** Tab Đá vỡ: đá thợ làm vỡ ở Vào đá theo thợ / tháng (tháng = YYYY-MM). */
+export type BrokenStoneReport = {
+  from: string
+  to: string
+  months: string[]
+  workers: Array<{
+    workerKey: string
+    workerName: string
+    months: Record<string, BrokenStoneCell>
+    total: BrokenStoneCell
+  }>
+  monthTotals: Record<string, BrokenStoneCell>
+  total: BrokenStoneCell
+  items: Array<{
+    day: string
+    workerKey: string
+    workerName: string
+    ticketCode: string
+    materialLabel: string
+    count: number | null
+    weight: string
+    qcName: string | null
+  }>
+}
+
+export function getBrokenStonesApi(params: { from: string; to: string }) {
+  const query = new URLSearchParams(params)
+  return apiFetch<BrokenStoneReport>(`${BASE}/broken-stones?${query.toString()}`)
+}
+
 export function getWorkerPerformanceApi(params: { from: string; to: string }) {
   const query = new URLSearchParams(params)
   return apiFetch<WorkerPerformance>(`${BASE}/worker-performance?${query.toString()}`)
