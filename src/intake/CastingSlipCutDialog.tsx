@@ -1,6 +1,7 @@
 import { canCutCastingSlip } from '../casting/castingCuts'
 import { useEffect, useState } from 'react'
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -37,7 +38,8 @@ type LineValues = {
 type RestChoice = NonNullable<RestMaterialOptions['choices']>[number]
 /**
  * Phần cây còn lại chia hai ô nhập kho NVL: bạc nguyên liệu S925 (A00001) và bạc thu hồi (A00189).
- * Tổng hai ô là phần còn lại của cây.
+ * Tổng hai ô là phần còn lại của cây. Cây vàng / đồng chỉ một ô (giữ ở `restS925`, `restRecovered`
+ * = 0) — BE nhập cả vào mã thu hồi của kim loại ("Đồng thu hồi"…).
  */
 type SlipValues = {
   lines: LineValues[]
@@ -78,6 +80,18 @@ function restOverTree(value: SlipValues, tree: number): true | string {
   if (tree > 0 && round4(restTotal(value) + blankTotal) > tree) {
     return `Tổng phôi và phần còn lại vượt cây sau đúc (${formatQty(String(tree))} g)`
   }
+  return true
+}
+
+/** Cây có đơn khác loại vàng / bạc / đồng: BE chặn nhập phần còn lại. */
+export const MIXED_METAL_REST =
+  'Cây có đơn khác loại vàng / bạc / đồng — không biết nhập phần còn lại vào mã nào. Sửa loại kim loại của đơn cho đúng rồi làm lại'
+
+/** Kiểm tra chung một ô phần còn lại: vượt cây, cây lẫn kim loại còn phần dư. */
+function restRule(value: SlipValues, slip: CastingSlip): true | string {
+  const over = restOverTree(value, Number(slip.castTreeWeightGram ?? 0))
+  if (over !== true) return over
+  if (slip.restTarget?.mixed && restTotal(value) > 0) return MIXED_METAL_REST
   return true
 }
 
@@ -283,7 +297,7 @@ export function CastingSlipsCutDialog({
               value.lines.some((line) => defectCount(line.defectQty) == null)
             )
               return
-            if (recoveredGram > 0 && recoveredMissing) return
+            if (recoveredGram > 0 && recoveredMissing && !slips[index].restTarget?.name) return
             items.push({
               slipId: slips[index].id,
               blanks,
@@ -298,6 +312,8 @@ export function CastingSlipsCutDialog({
         <DialogContent>
           {slips.map((slip, slipIndex) => {
             const tree = Number(slip.castTreeWeightGram ?? 0)
+            // Cây vàng / đồng: một ô vào mã thu hồi của kim loại thay cho hai ô bạc.
+            const metalName = slip.restTarget?.name ?? null
             return (
               <Stack
                 key={slip.id}
@@ -447,14 +463,14 @@ export function CastingSlipsCutDialog({
                     ? ` · tổng ${formatQty(String(restTotal(watched?.[slipIndex])))} g`
                     : ''}
                 </Typography>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                {slip.restTarget?.mixed ? (
+                  <Alert severity="warning">{MIXED_METAL_REST}</Alert>
+                ) : null}
+                {metalName ? (
                   <FormQtyField<Values>
                     name={`slips.${slipIndex}.restS925`}
-                    label="Bạc nguyên liệu S925 (g)"
-                    helperText={
-                      choiceHint(s925Choice, restMaterials.isLoading) ??
-                      (tree > 0 ? 'Tự tính = cây sau đúc − tổng phôi − bạc thu hồi' : undefined)
-                    }
+                    label={`${metalName} (g)`}
+                    helperText={`Nhập kho mã ${metalName}${tree > 0 ? ' · tự tính = cây sau đúc − tổng phôi' : ''}`}
                     required
                     size="small"
                     fullWidth
@@ -462,28 +478,49 @@ export function CastingSlipsCutDialog({
                     rules={{
                       validate: (value, values) =>
                         gram(String(value ?? ''), true) == null
-                          ? 'Nhập bạc nguyên liệu S925 (g), không có thì nhập 0'
-                          : restOverTree(values.slips[slipIndex], tree),
+                          ? `Nhập ${metalName} (g), không có thì nhập 0`
+                          : restRule(values.slips[slipIndex], slip),
                     }}
                   />
-                  <FormQtyField<Values>
-                    name={`slips.${slipIndex}.restRecovered`}
-                    label="Bạc thu hồi (g)"
-                    helperText={choiceHint(recoveredChoice, restMaterials.isLoading)}
-                    required
-                    size="small"
-                    fullWidth
-                    disabled={busy || recoveredMissing}
-                    rules={{
-                      validate: (value, values) => {
-                        const recovered = gram(String(value ?? ''), true)
-                        if (recovered == null) return 'Nhập bạc thu hồi (g), không có thì nhập 0'
-                        if (recovered > 0 && recoveredMissing) return 'Kho NVL chưa có mã bạc thu hồi'
-                        return restOverTree(values.slips[slipIndex], tree)
-                      },
-                    }}
-                  />
-                </Stack>
+                ) : (
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                    <FormQtyField<Values>
+                      name={`slips.${slipIndex}.restS925`}
+                      label="Bạc nguyên liệu S925 (g)"
+                      helperText={
+                        choiceHint(s925Choice, restMaterials.isLoading) ??
+                        (tree > 0 ? 'Tự tính = cây sau đúc − tổng phôi − bạc thu hồi' : undefined)
+                      }
+                      required
+                      size="small"
+                      fullWidth
+                      disabled={busy}
+                      rules={{
+                        validate: (value, values) =>
+                          gram(String(value ?? ''), true) == null
+                            ? 'Nhập bạc nguyên liệu S925 (g), không có thì nhập 0'
+                            : restRule(values.slips[slipIndex], slip),
+                      }}
+                    />
+                    <FormQtyField<Values>
+                      name={`slips.${slipIndex}.restRecovered`}
+                      label="Bạc thu hồi (g)"
+                      helperText={choiceHint(recoveredChoice, restMaterials.isLoading)}
+                      required
+                      size="small"
+                      fullWidth
+                      disabled={busy || recoveredMissing}
+                      rules={{
+                        validate: (value, values) => {
+                          const recovered = gram(String(value ?? ''), true)
+                          if (recovered == null) return 'Nhập bạc thu hồi (g), không có thì nhập 0'
+                          if (recovered > 0 && recoveredMissing) return 'Kho NVL chưa có mã bạc thu hồi'
+                          return restRule(values.slips[slipIndex], slip)
+                        },
+                      }}
+                    />
+                  </Stack>
+                )}
                 <FormImageField<Values>
                   name={`slips.${slipIndex}.restImages`}
                   label="Ảnh cân phần cây còn lại"

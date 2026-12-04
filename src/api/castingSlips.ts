@@ -101,6 +101,13 @@ export type CastingSlip = {
   /** Phần còn lại nhập bạc nguyên liệu S925 / bạc thu hồi (phiếu cắt trước 16/11 tách theo mã đã chọn). */
   restS925Gram?: string | null
   restRecoveredGram?: string | null
+  /** Cây vàng / đồng đã nhập: tên mã thu hồi nhận cả phần còn lại (hai ô bạc để trống). */
+  restMetalName?: string | null
+  /**
+   * Mã sẽ nhận phần còn lại khi cắt cây / báo lỗi đúc, theo kim loại các đơn: `name` null = cây bạc
+   * (hai ô S925 / bạc thu hồi), có tên = một ô ("Đồng thu hồi"…); `mixed` = lẫn kim loại, BE chặn.
+   */
+  restTarget?: { name: string | null; mixed: boolean }
   cutLossGram: string | null
   restImages: CastingSlipImage[]
   rejectedAt: string | null

@@ -498,6 +498,8 @@ export type ProductionOrderDetail = Omit<
     /** Phần còn lại tách theo mã nhập kho: bạc nguyên liệu S925 / bạc thu hồi. */
     restS925Gram?: string | null
     restRecoveredGram?: string | null
+    /** Cây vàng / đồng: tên mã thu hồi nhận cả phần còn lại. */
+    restMetalName?: string | null
     restImages?: Array<Pick<OrderImage, 'url' | 'publicId' | 'width' | 'height'>>
     /** Mã phôi trên kho BTP và phần phôi của đơn chưa xuất cho thợ. */
     btpMaterialId: string | null
