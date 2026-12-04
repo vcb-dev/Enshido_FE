@@ -243,6 +243,27 @@ export function approveSkipIntakeOrderApi(id: string, payload: ApproveSkipPayloa
   })
 }
 
+/** Huỷ đơn đã duyệt khi chưa đúc (đơn và lô SX SLL còn ở bước 3D / sáp) — BE chặn nếu đã lên phiếu đúc. */
+export function cancelIntakeOrderApi(id: string, payload: { reason?: string }) {
+  return apiFetch<IntakeOrder>(`/intake-orders/${id}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** Trạng thái đơn đã duyệt còn huỷ được: bước 3D / sáp, chưa lên phiếu đúc (khớp BE). */
+const CANCELLABLE_STATUSES: IntakeOrderStatus[] = [
+  'APPROVED',
+  'READY_FOR_PRODUCTION',
+  'WAX_PRINTED',
+  'PENDING_WAREHOUSE_CONFIRMATION',
+  'WAX_CONFIRMED',
+]
+
+export function intakeCanCancel(order: Pick<IntakeOrder, 'status' | 'castingSlip'>) {
+  return CANCELLABLE_STATUSES.includes(order.status) && !order.castingSlip
+}
+
 export function rejectIntakeOrderApi(id: string, payload: { reason?: string }) {
   return apiFetch<IntakeOrder>(`/intake-orders/${id}/reject`, {
     method: 'POST',
