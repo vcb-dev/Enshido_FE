@@ -401,11 +401,16 @@ export function listRestMaterialOptionsApi() {
   return apiFetch<RestMaterialOptions>('/casting-slips/rest-material-options')
 }
 
-/** Cây đúc lỗi cân nhập về kho NVL — hai mã như phần cây còn lại lúc cắt cây. */
+/**
+ * Báo lỗi đúc. Cả phiếu: cây hỏng cân nhập về kho NVL — hai mã như phần cây còn lại lúc cắt cây.
+ * Lỗi theo đơn (`failedOrderIds` không gồm hết đơn): không cân, phiếu vẫn chờ xác nhận.
+ */
 export type RejectCastingSlipPayload = {
-  restS925Gram: number
-  restRecoveredGram: number
-  restImages: CastingSlipImage[]
+  failedOrderIds?: string[]
+  restS925Gram?: number
+  restRecoveredGram?: number
+  restImages?: CastingSlipImage[]
+  note?: string
 }
 
 /** Đơn trên phiếu đúc lỗi đã đi lại từ bước sáp — `reworkCode` có khi tách sang lệnh bù. */
@@ -421,7 +426,7 @@ export type CastFailBackToWax = {
  * SX SLL tách sang lệnh bù, đơn thường về Chờ SX · Đã có 3D. Trả về chính phiếu lỗi.
  */
 export function rejectCastingSlipApi(id: string, payload: RejectCastingSlipPayload) {
-  return apiFetch<CastingSlip & { backToWax?: CastFailBackToWax[] }>(`/casting-slips/${id}/reject-cast`, {
+  return apiFetch<CastingSlip & { backToWax?: CastFailBackToWax[]; partial?: boolean }>(`/casting-slips/${id}/reject-cast`, {
     method: 'POST',
     body: JSON.stringify(payload),
   })
