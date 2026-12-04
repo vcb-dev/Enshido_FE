@@ -75,7 +75,7 @@ import { StatusChip } from '../orders/OrderChips'
 import { canConfirmIntakeWarehouse } from '../intake/intakeWarehouseAccess'
 import {
   applyCastingSlipCreated,
-  applyCastingSlipRejected,
+  applyCastFailResult,
   castFailToast,
   applyCastingSlipUpdate,
 } from '../casting/castingSlipsCache'
@@ -292,8 +292,8 @@ export function CastingOrdersPage() {
     mutationFn: ({ slip, payload }: { slip: CastingSlip; payload: RejectCastingSlipPayload }) =>
       rejectCastingSlipApi(slip.id, payload),
     onSuccess: (result, { slip: failedSlip }) => {
-      toast.success(castFailToast(result.backToWax))
-      applyCastingSlipRejected(queryClient, { ...failedSlip, status: 'CAST_FAILED' })
+      toast.success(castFailToast(result.backToWax, result.partial))
+      applyCastFailResult(queryClient, failedSlip, result)
       invalidateBtpStock(queryClient)
       invalidateNvlStock(queryClient)
       scheduleMyTicketsRefresh(queryClient)

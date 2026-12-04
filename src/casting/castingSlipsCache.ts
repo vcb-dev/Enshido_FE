@@ -124,15 +124,39 @@ export function applyCastingSlipRejected(queryClient: QueryClient, failed: Casti
   notifyWorkflowChanged('casting')
 }
 
+/**
+ * Sau khi báo lỗi đúc: cả phiếu → phiếu Lỗi đúc; lỗi theo đơn → phiếu vẫn chờ xác nhận với đơn
+ * còn lại (cập nhật phiếu theo kết quả BE). Đơn hỏng đi lại từ bước sáp nên tải lại đơn / lệnh SX.
+ */
+export function applyCastFailResult(
+  queryClient: QueryClient,
+  failedSlip: CastingSlip,
+  result: CastingSlip & { backToWax?: CastFailBackToWax[]; partial?: boolean },
+) {
+  if (!result.partial) {
+    applyCastingSlipRejected(queryClient, { ...failedSlip, status: 'CAST_FAILED' })
+    return
+  }
+  const { backToWax: _backToWax, partial: _partial, ...slip } = result
+  applyCastingSlipUpdate(queryClient, slip)
+  void queryClient.invalidateQueries({ queryKey: ['casting-slips'] })
+  void queryClient.invalidateQueries({ queryKey: ['intake-orders'] })
+  void queryClient.invalidateQueries({ queryKey: ['production-orders'] })
+}
+
 /** Câu báo sau khi báo lỗi đúc: đơn nào đi lại từ bước sáp, lô nào tách sang lệnh bù. */
-export function castFailToast(backToWax: CastFailBackToWax[] | undefined) {
+export function castFailToast(backToWax: CastFailBackToWax[] | undefined, partial = false) {
   const parts = (backToWax ?? []).map((item) => {
     const label = item.intakeCode ?? item.orderCode
     return item.reworkCode
       ? `${label} ${item.qty} sp → lệnh bù ${item.reworkCode}`
       : `${label} về Chờ SX · Đã có 3D`
   })
-  return `Đã báo lỗi đúc, cây hỏng nhập kho NVL — đi lại từ bước sáp${parts.length ? `: ${parts.join('; ')}` : ''}.`
+  const detail = parts.length ? `: ${parts.join('; ')}` : ''
+  if (partial) {
+    return `Đã báo lỗi ${parts.length} đơn — đi lại từ bước sáp${detail}. Đơn còn lại vẫn trên phiếu, chờ xác nhận.`
+  }
+  return `Đã báo lỗi đúc, cây hỏng nhập kho NVL — đi lại từ bước sáp${detail}.`
 }
 
 export function syncIntakeFromSlip(queryClient: QueryClient, slip: CastingSlip) {

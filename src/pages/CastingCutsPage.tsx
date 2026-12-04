@@ -26,7 +26,7 @@ import { CastingCutSelectionDialog } from '../intake/CastingCutSelectionDialog'
 import { CastingCutPrintDialog } from '../intake/CastingCutPrintDialog'
 import { CastingSlipRejectDialog } from '../intake/CastingSlipRejectDialog'
 import { canConfirmIntakeWarehouse } from '../intake/intakeWarehouseAccess'
-import { applyCastingSlipRejected, applyCastingSlipUpdate, castFailToast } from '../casting/castingSlipsCache'
+import { applyCastFailResult, applyCastingSlipUpdate, castFailToast } from '../casting/castingSlipsCache'
 import { scheduleMyTicketsRefresh } from '../orders/myTicketsRefresh'
 import { invalidateBtpStock } from '../orders/btpStock'
 import { invalidateNvlWarehouse } from '../orders/nvlStock'
@@ -162,8 +162,8 @@ export function CastingCutsPage() {
     mutationFn: ({ slip, payload }: { slip: CastingSlip; payload: RejectCastingSlipPayload }) =>
       rejectCastingSlipApi(slip.id, payload),
     onSuccess: (result, { slip: failedSlip }) => {
-      toast.success(castFailToast(result.backToWax))
-      applyCastingSlipRejected(queryClient, { ...failedSlip, status: 'CAST_FAILED' })
+      toast.success(castFailToast(result.backToWax, result.partial))
+      applyCastFailResult(queryClient, failedSlip, result)
       invalidateBtpStock(queryClient)
       invalidateNvlWarehouse(queryClient)
       scheduleMyTicketsRefresh(queryClient)
