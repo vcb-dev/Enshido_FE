@@ -86,5 +86,5 @@ export function recoveredMaterialName(metal: MetalType | null | undefined) {
   return isGoldMetal(metal) && metal!.karat ? `Vàng ${metal!.karat}K thu hồi` : 'Bạc nguyên liệu S925 (A00001)'
 }
 
-/** Mã NVL nhận đồng thu hồi — khớp BE `COPPER_RECOVERED_NAME`. */
-export const COPPER_RECOVERED_NAME = 'Đồng thu hồi'
+/** Đồng thu hồi về thẳng đồng nguyên liệu (2026-12-04) — khớp BE `COPPER_RECOVERED_SKU`. */
+export const COPPER_RECOVERED_NAME = 'Đồng vàng (A00210)'

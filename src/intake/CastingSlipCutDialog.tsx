@@ -39,7 +39,7 @@ type RestChoice = NonNullable<RestMaterialOptions['choices']>[number]
 /**
  * Phần cây còn lại chia hai ô nhập kho NVL: bạc nguyên liệu S925 (A00001) và bạc thu hồi (A00189).
  * Tổng hai ô là phần còn lại của cây. Cây vàng / đồng chỉ một ô (giữ ở `restS925`, `restRecovered`
- * = 0) — BE nhập cả vào mã thu hồi của kim loại ("Đồng thu hồi"…).
+ * = 0) — BE nhập cả vào mã thu hồi của kim loại ("Đồng vàng"…).
  */
 type SlipValues = {
   lines: LineValues[]

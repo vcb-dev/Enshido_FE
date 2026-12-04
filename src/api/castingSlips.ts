@@ -105,7 +105,7 @@ export type CastingSlip = {
   restMetalName?: string | null
   /**
    * Mã sẽ nhận phần còn lại khi cắt cây / báo lỗi đúc, theo kim loại các đơn: `name` null = cây bạc
-   * (hai ô S925 / bạc thu hồi), có tên = một ô ("Đồng thu hồi"…); `mixed` = lẫn kim loại, BE chặn.
+   * (hai ô S925 / bạc thu hồi), có tên = một ô ("Đồng vàng"…); `mixed` = lẫn kim loại, BE chặn.
    */
   restTarget?: { name: string | null; mixed: boolean }
   cutLossGram: string | null

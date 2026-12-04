@@ -16,10 +16,10 @@ describe('formatCutRest — phần cây còn lại sau cắt cây', () => {
   })
 
   it('cây vàng / đồng ghi tên mã thu hồi thay cho hai phần bạc', () => {
-    expect(formatCutRest({ restWeightGram: '35.51', restMetalName: 'Đồng thu hồi' })).toBe(
-      '35,51 g (Đồng thu hồi)',
+    expect(formatCutRest({ restWeightGram: '35.51', restMetalName: 'Đồng vàng' })).toBe(
+      '35,51 g (Đồng vàng)',
     )
-    expect(formatCutRest({ restWeightGram: '0', restMetalName: 'Đồng thu hồi' })).toBe('0 g')
+    expect(formatCutRest({ restWeightGram: '0', restMetalName: 'Đồng vàng' })).toBe('0 g')
   })
 
   it('phần còn lại 0 hoặc dữ liệu cũ chưa tách thì chỉ hiện tổng', () => {
