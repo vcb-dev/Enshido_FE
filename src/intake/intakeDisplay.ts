@@ -8,9 +8,14 @@ export function formatCutRest(rest: {
   restWeightGram?: string | null
   restS925Gram?: string | null
   restRecoveredGram?: string | null
+  /** Cây vàng / đồng: cả phần còn lại vào một mã thu hồi ("Đồng thu hồi"…). */
+  restMetalName?: string | null
 }): string | null {
   const total = formatIntakeGram(rest.restWeightGram)
   if (!total) return null
+  if (rest.restMetalName && Number(rest.restWeightGram) > 0) {
+    return `${total} (${rest.restMetalName})`
+  }
   const parts = [
     Number(rest.restS925Gram) > 0 ? `S925 ${formatIntakeGram(rest.restS925Gram)}` : null,
     Number(rest.restRecoveredGram) > 0 ? `bạc thu hồi ${formatIntakeGram(rest.restRecoveredGram)}` : null,

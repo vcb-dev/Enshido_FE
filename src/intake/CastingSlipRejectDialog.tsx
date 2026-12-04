@@ -21,7 +21,7 @@ import type { OrderImage } from '../api/productionOrders'
 import { formatQty } from '../api/inventory'
 import { DialogForm, FormQtyField } from '../components/ui'
 import { FormImageField } from '../orders/FormImageField'
-import { choiceHint, toImages } from './CastingSlipCutDialog'
+import { choiceHint, MIXED_METAL_REST, toImages } from './CastingSlipCutDialog'
 
 type Values = {
   restS925: string
@@ -47,7 +47,8 @@ function issuedTotal(slip: CastingSlip) {
 
 /**
  * Báo lỗi đúc cả phiếu: thủ kho cân cây hỏng nhập về kho NVL (S925 A00001 / bạc thu hồi A00189,
- * giống phần cây còn lại lúc cắt cây). Đơn đi lại từ bước sáp (lô SX SLL → lệnh bù).
+ * giống phần cây còn lại lúc cắt cây; cây vàng / đồng một ô vào mã thu hồi của kim loại). Đơn đi
+ * lại từ bước sáp (lô SX SLL → lệnh bù).
  */
 export function CastingSlipRejectDialog({
   slip,
@@ -92,10 +93,18 @@ export function CastingSlipRejectDialog({
   const total = round4((gram(watched.restS925 ?? '') ?? 0) + (gram(watched.restRecovered ?? '') ?? 0))
   const busy = saving || uploading
   const issued = slip ? issuedTotal(slip) : 0
+  // Cây vàng / đồng: một ô vào mã thu hồi của kim loại thay cho hai ô bạc.
+  const metalName = slip?.restTarget?.name ?? null
+  const mixed = Boolean(slip?.restTarget?.mixed)
 
   const validateTotal = (values: Values): true | string => {
     const sum = round4((gram(values.restS925) ?? 0) + (gram(values.restRecovered) ?? 0))
-    if (sum <= 0) return 'Cân cây đúc lỗi nhập về kho NVL (S925 hoặc bạc thu hồi)'
+    if (sum <= 0) {
+      return metalName
+        ? 'Cân cây đúc lỗi nhập về kho NVL'
+        : 'Cân cây đúc lỗi nhập về kho NVL (S925 hoặc bạc thu hồi)'
+    }
+    if (mixed) return MIXED_METAL_REST
     if (issued > 0 && sum > issued) {
       return `Tổng nhập kho vượt vật tư đã cấp (${formatQty(String(issued))} g)`
     }
@@ -110,8 +119,8 @@ export function CastingSlipRejectDialog({
         onSubmit={(values) => {
           const s925Gram = gram(values.restS925)
           const recoveredGram = gram(values.restRecovered)
-          if (s925Gram == null || recoveredGram == null) return
-          if (recoveredGram > 0 && recoveredMissing) return
+          if (s925Gram == null || recoveredGram == null || mixed) return
+          if (recoveredGram > 0 && recoveredMissing && !metalName) return
           onSave({
             restS925Gram: s925Gram,
             restRecoveredGram: recoveredGram,
@@ -141,11 +150,12 @@ export function CastingSlipRejectDialog({
                 Cây đúc lỗi nhập kho NVL
                 {total > 0 ? ` · tổng ${formatQty(String(total))} g` : ''}
               </Typography>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              {mixed ? <Alert severity="warning">{MIXED_METAL_REST}</Alert> : null}
+              {metalName ? (
                 <FormQtyField<Values>
                   name="restS925"
-                  label="Bạc nguyên liệu S925 (g)"
-                  helperText={choiceHint(s925Choice, restMaterials.isLoading)}
+                  label={`${metalName} (g)`}
+                  helperText={`Nhập kho mã ${metalName}`}
                   required
                   size="small"
                   fullWidth
@@ -153,28 +163,46 @@ export function CastingSlipRejectDialog({
                   rules={{
                     validate: (value, values) =>
                       gram(String(value ?? '')) == null
-                        ? 'Nhập bạc nguyên liệu S925 (g), không có thì nhập 0'
+                        ? `Nhập ${metalName} (g)`
                         : validateTotal(values),
                   }}
                 />
-                <FormQtyField<Values>
-                  name="restRecovered"
-                  label="Bạc thu hồi (g)"
-                  helperText={choiceHint(recoveredChoice, restMaterials.isLoading)}
-                  required
-                  size="small"
-                  fullWidth
-                  disabled={busy || recoveredMissing}
-                  rules={{
-                    validate: (value, values) => {
-                      const recovered = gram(String(value ?? ''))
-                      if (recovered == null) return 'Nhập bạc thu hồi (g), không có thì nhập 0'
-                      if (recovered > 0 && recoveredMissing) return 'Kho NVL chưa có mã bạc thu hồi'
-                      return validateTotal(values)
-                    },
-                  }}
-                />
-              </Stack>
+              ) : (
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                  <FormQtyField<Values>
+                    name="restS925"
+                    label="Bạc nguyên liệu S925 (g)"
+                    helperText={choiceHint(s925Choice, restMaterials.isLoading)}
+                    required
+                    size="small"
+                    fullWidth
+                    disabled={busy}
+                    rules={{
+                      validate: (value, values) =>
+                        gram(String(value ?? '')) == null
+                          ? 'Nhập bạc nguyên liệu S925 (g), không có thì nhập 0'
+                          : validateTotal(values),
+                    }}
+                  />
+                  <FormQtyField<Values>
+                    name="restRecovered"
+                    label="Bạc thu hồi (g)"
+                    helperText={choiceHint(recoveredChoice, restMaterials.isLoading)}
+                    required
+                    size="small"
+                    fullWidth
+                    disabled={busy || recoveredMissing}
+                    rules={{
+                      validate: (value, values) => {
+                        const recovered = gram(String(value ?? ''))
+                        if (recovered == null) return 'Nhập bạc thu hồi (g), không có thì nhập 0'
+                        if (recovered > 0 && recoveredMissing) return 'Kho NVL chưa có mã bạc thu hồi'
+                        return validateTotal(values)
+                      },
+                    }}
+                  />
+                </Stack>
+              )}
               <FormImageField<Values>
                 name="restImages"
                 label="Ảnh cân cây đúc lỗi"
@@ -191,7 +219,7 @@ export function CastingSlipRejectDialog({
           <Button onClick={onClose} disabled={busy}>
             Hủy
           </Button>
-          <Button type="submit" variant="contained" color="error" disabled={busy || !slip}>
+          <Button type="submit" variant="contained" color="error" disabled={busy || !slip || mixed}>
             {saving ? 'Đang lưu…' : 'Báo lỗi đúc'}
           </Button>
         </DialogActions>
