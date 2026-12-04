@@ -241,7 +241,7 @@ function MetalTypeDialog({
           {copper ? (
             <Typography variant="body2" color="text.secondary">
               Phôi và hàng đạt Nguội nhập mã <b>BTP Đồng</b>; hàng lỗi, đồng thừa, mạt đồng nhập mã{' '}
-              <b>{COPPER_RECOVERED_NAME}</b> (chưa có thì tự tạo). Phiếu đúc có dòng cấp Đồng, thủ kho cân nhập tay.
+              <b>{COPPER_RECOVERED_NAME}</b>. Phiếu đúc có dòng cấp Đồng, thủ kho cân nhập tay.
             </Typography>
           ) : gold ? (
             <TextField
