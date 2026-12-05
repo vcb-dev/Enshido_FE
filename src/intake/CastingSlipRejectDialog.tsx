@@ -54,7 +54,8 @@ function issuedTotal(slip: CastingSlip) {
  * bạc thu hồi A00189, giống phần cây còn lại lúc cắt cây; cây vàng / đồng một ô vào mã thu hồi
  * của kim loại). Tick một số đơn (2026-12-04, vd cối 3 đơn hỏng 2): chỉ đơn hỏng rời phiếu, phiếu
  * vẫn chờ xác nhận với đơn đạt, không cân — kim loại sp hỏng cân vào phần cây còn lại lúc cắt cây.
- * Đơn hỏng đi lại từ bước sáp (lô SX SLL → lệnh bù).
+ * Đơn hỏng đi lại từ bước sáp (lô SX SLL → lệnh bù). Từ 2026-12-05 báo được cả khi phiếu đã xác
+ * nhận Đúc xong mà chưa cắt cây (`canReportCastFail`).
  */
 export function CastingSlipRejectDialog({
   slip,
@@ -199,7 +200,7 @@ export function CastingSlipRejectDialog({
                 <Alert severity="info">
                   Lỗi {failed.length}/{orderCount} đơn: đơn hỏng <strong>đi lại từ bước sáp</strong>{' '}
                   (lô SX SLL tách sang lệnh bù, đơn khác về Chờ SX · Đã có 3D). Đơn còn lại giữ trên
-                  phiếu, phiếu <strong>vẫn chờ xác nhận</strong> để cắt cây như bình thường — kim loại
+                  phiếu, phiếu <strong>{slip?.status === 'DONE' ? 'vẫn Đúc xong' : 'vẫn chờ xác nhận'}</strong> để cắt cây như bình thường — kim loại
                   của sp hỏng cân vào phần cây còn lại lúc cắt cây, không cân lúc này.
                 </Alert>
               ) : null}

@@ -1,5 +1,6 @@
 import {
   canCutCastingSlip,
+  canReportCastFail,
   cutProductionOrderCodes,
   productionBatchPrintUrl,
   slipJourneyStatuses,
@@ -383,6 +384,17 @@ export function CastingOrdersPage() {
               Lỗi đúc
             </Button>
           </>
+        ) : null}
+        {row.status === 'DONE' && canConfirm && canReportCastFail(row) ? (
+          <Button
+            size="small"
+            variant="outlined"
+            color="error"
+            disabled={rejectingId === row.id}
+            onClick={() => askRejectCast(row)}
+          >
+            Lỗi đúc
+          </Button>
         ) : null}
       </Stack>
     ),
@@ -987,6 +999,16 @@ export function CastingSlipViewDialog({
             rel="noopener"
           >
             In phiếu SX ({cutProductionOrderCodes([view]).length} đơn)
+          </Button>
+        ) : null}
+        {view?.status === 'DONE' && canConfirm && canReportCastFail(view) ? (
+          <Button
+            variant="outlined"
+            color="error"
+            disabled={busy || busyReject}
+            onClick={() => onReject(view)}
+          >
+            Lỗi đúc
           </Button>
         ) : null}
         {view && canConfirm && onCut && canCutCastingSlip(view) ? (
