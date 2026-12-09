@@ -347,9 +347,13 @@ export function subTicketUrl(ticketCode: string) {
   return `${window.location.origin}/tickets/${ticketCode}`
 }
 
-/** Khâu được báo lỗi (nút Báo lỗi, QC nhận lại 0 sp chốt Lỗi). Khắc / Xi không báo lỗi. */
+/**
+ * Khâu được báo lỗi (nút Báo lỗi) và QC tách hàng lỗi (Lỗi một phần / Lỗi toàn bộ) để thủ kho "Tạo
+ * phiếu bù". Đánh bóng / Xi (2026-12-09) như Nguội / Vào đá, chỉ không qua thủ kho xác nhận. Khắc
+ * không báo lỗi. Khớp `DEFECT_REPORT_STAGES` phía BE.
+ */
 export function canReportStageDefect(stage: string | null | undefined) {
-  return stage === 'FILING' || stage === 'STONE_SETTING' || stage === 'POLISHING'
+  return stage === 'FILING' || stage === 'STONE_SETTING' || stage === 'POLISHING' || stage === 'PLATING'
 }
 
 /** Nguội / Vào đá: sau QC còn bước thủ kho xác nhận nhập kho (hàng đạt, hàng lỗi, nguyên liệu thừa). */

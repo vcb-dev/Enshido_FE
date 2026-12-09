@@ -92,7 +92,7 @@ export function SubTicketWorkActions({
     () => deleteSubTicketApi(order.code, ticket.no),
     'Đã xoá phiếu con',
   )
-  // Hàng lỗi Nguội / Vào đá đã được thủ kho xác nhận: thủ kho bấm "Tạo phiếu bù" cho từng lần QC nhận,
+  // Hàng lỗi Nguội / Vào đá (thủ kho đã xác nhận) hoặc Đánh bóng / Xi (QC đã lưu): thủ kho bấm "Tạo phiếu bù" cho từng lần QC nhận,
   // đơn bù đi lại từ bước sáp rồi thành phiếu con mới của đơn này.
   const reworks = ticketReworks(order, ticket.no)
   const reworkable = entries.find(
