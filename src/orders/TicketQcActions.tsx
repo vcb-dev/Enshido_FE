@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { can, Permission } from '../auth/permissions'
 import { confirmStageApi, createReworkApi, type ProductionOrderDetail, type StageEntry } from '../api/productionOrders'
 import {
+  canReportStageDefect,
   defectScopeText,
   isReceiptStage,
   keeperConfirmNote,
@@ -36,7 +37,7 @@ export function TicketQcActions({ order, ticketNo = null, busy = false }: {
   const pending = entries.find((entry) => isReceiptStage(entry.stage) && entry.returnedAt && !entry.confirmedAt)
   const reworks = ticketReworks(order, ticketNo)
   const reworkable = entries.filter((entry) =>
-    isReceiptStage(entry.stage) && entry.confirmedAt && (entry.defectQty ?? 0) > 0 &&
+    canReportStageDefect(entry.stage) && entry.confirmedAt && (entry.defectQty ?? 0) > 0 &&
     !allReworks.some((item) => item.entryId === entry.id),
   )
   const active = order.status !== 'DELIVERED' && !productionClosed(order)

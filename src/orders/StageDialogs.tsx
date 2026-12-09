@@ -380,7 +380,7 @@ const QC_OUTCOMES: { value: QcOutcome; label: string; color: 'success' | 'warnin
 type ReturnValues = {
   returnedQty: string
   returnedSilverWeight: string
-  /** Nguội / Vào đá: SL hàng lỗi QC tách ra. */
+  /** Nguội / Vào đá / Đánh bóng / Xi: SL hàng lỗi QC tách ra. */
   defectQty: string
   /** Lý do hàng lỗi — hiện ở cột Lỗi của phiếu. */
   defectReason: string
@@ -439,7 +439,7 @@ export function KcsReturnDialog({
   const word = metalWord(metal)
   const recoveredName = recoveredMaterialName(metal)
   const spareLabel = gold ? `Nguyên liệu ${word} thừa (g)` : 'Nguyên liệu thừa S925 (g)'
-  /** Nguội / Vào đá: QC chọn kết quả trước — form chỉ hiện ô của kết quả đó. */
+  /** Nguội / Vào đá / Đánh bóng / Xi: QC chọn kết quả trước — form chỉ hiện ô của kết quả đó. */
   const [outcome, setOutcome] = useState<QcOutcome>('ok')
   const form = useAppForm<ReturnValues>({
     defaultValues: {
@@ -467,10 +467,8 @@ export function KcsReturnDialog({
               .reduce((sum, line) => sum + (line.returnedCount ?? 0), 0),
           )
         : ''
-    // Đã báo lỗi ở khâu Nguội / Vào đá: điền sẵn cả lô là hàng lỗi, QC sửa lại theo hàng thật.
-    const flagged =
-      entry.defectReportedAt != null &&
-      (entry.stage === 'FILING' || entry.stage === 'STONE_SETTING')
+    // Đã báo lỗi ở khâu tách hàng lỗi: điền sẵn cả lô là hàng lỗi, QC sửa lại theo hàng thật.
+    const flagged = entry.defectReportedAt != null && canReportStageDefect(entry.stage)
     // Sửa lại kết quả đã nhận: điền sẵn số liệu QC đã nhập lần trước.
     if (entry.returnedAt) {
       setOutcome((entry.defectQty ?? 0) > 0 ? (entry.returnedQty === 0 ? 'all' : 'partial') : 'ok')
@@ -512,16 +510,21 @@ export function KcsReturnDialog({
     control: form.control,
     name: ['returnedQty', 'returnedSilverWeight', 'btpRecoveredWeight', 'silverRecoveredWeight', 'scrapS999Weight'],
   })
-  /** Nguội / Vào đá: QC tách hàng đạt / hàng lỗi / nguyên liệu thừa trên cả phiếu mẹ và phiếu con. */
+  /** Nguội / Vào đá: kết quả QC chờ thủ kho xác nhận rồi mới nhập kho, chuyển khâu. */
   const keeperStage =
     entry != null && (entry.stage === 'FILING' || entry.stage === 'STONE_SETTING')
+  /**
+   * Nguội / Vào đá / Đánh bóng / Xi: QC tách hàng đạt / hàng lỗi / nguyên liệu thừa trên cả phiếu mẹ
+   * và phiếu con — hàng lỗi để thủ kho "Tạo phiếu bù".
+   */
+  const defectSplit = entry != null && canReportStageDefect(entry.stage)
   /** QC nhận lại 0 sp: phiếu đóng ở nhánh Lỗi (khâu qua thủ kho thì sau khi thủ kho xác nhận). */
-  const allDefect = keeperStage ? outcome === 'all' : returnedQty === '0' && entry?.returnedAt == null
-  /** Lỗi toàn bộ ở khâu không qua thủ kho thì bắt buộc lý do (phiếu chốt Lỗi ngay). */
-  const reasonRequired = allDefect && !keeperStage
-  /** Nguội / Vào đá ghi lý do trong phần "Hàng lỗi"; khâu khác chỉ hỏi khi lỗi toàn bộ. */
+  const allDefect = defectSplit ? outcome === 'all' : returnedQty === '0' && entry?.returnedAt == null
+  /** Lỗi toàn bộ ở khâu không tách hàng lỗi thì bắt buộc lý do (phiếu chốt Lỗi ngay). */
+  const reasonRequired = allDefect && !defectSplit
+  /** Khâu tách hàng lỗi ghi lý do trong phần "Hàng lỗi"; khâu khác chỉ hỏi khi lỗi toàn bộ. */
   const showDefectReason = reasonRequired
-  const defectSection = keeperStage && outcome !== 'ok'
+  const defectSection = defectSplit && outcome !== 'ok'
   const handedQty = entry?.handedQty ?? null
   /** Khắc: QC chỉ chụp ảnh xác nhận, không cân — hao hụt Khắc tính gộp ở Đánh bóng. */
   const photoOnly = entry != null && PHOTO_ONLY_STAGES.includes(entry.stage)
@@ -556,11 +559,11 @@ export function KcsReturnDialog({
   const defectQtyValue = useWatch({ control: form.control, name: 'defectQty' })
   useEffect(() => {
     // Báo ngay khi đạt + lỗi vượt số đã giao, không đợi bấm lưu.
-    if (keeperStage && form.getValues('defectQty')) void form.trigger('defectQty')
-  }, [returnedQty, defectQtyValue, keeperStage, form])
+    if (defectSplit && form.getValues('defectQty')) void form.trigger('defectQty')
+  }, [returnedQty, defectQtyValue, defectSplit, form])
   /** Giao = đạt + lỗi + thiếu — phần thiếu tính hao hụt số lượng. */
   const shortQty =
-    keeperStage && handedQty != null
+    defectSplit && handedQty != null
       ? handedQty - Number(returnedQty || 0) - (defectSection ? Number(defectQtyValue || 0) : 0)
       : null
   /**
@@ -731,10 +734,10 @@ export function KcsReturnDialog({
     onSave({
       returnedQty: values.returnedQty !== '' ? Number(values.returnedQty) : null,
       returnedSilverWeight: photoOnly ? null : values.returnedSilverWeight,
-      defectQty: keeperStage ? (defectSection ? Number(values.defectQty || 0) : 0) : null,
+      defectQty: defectSplit ? (defectSection ? Number(values.defectQty || 0) : 0) : null,
       // Lỗi toàn bộ: không có hàng đạt — bỏ qua số đạt còn sót trong form.
-      ...(keeperStage && outcome === 'all' ? { returnedQty: 0, returnedSilverWeight: '0' } : {}),
-      defectReason: keeperStage && !defectSection ? null : values.defectReason.trim() || null,
+      ...(defectSplit && outcome === 'all' ? { returnedQty: 0, returnedSilverWeight: '0' } : {}),
+      defectReason: defectSplit && !defectSection ? null : values.defectReason.trim() || null,
       scrapS999Weight: keeperStage || stockAtQc ? values.scrapS999Weight || null : null,
       btpRecoveredWeight: photoOnly ? null : values.btpRecoveredWeight || null,
       silverRecoveredWeight: photoOnly ? null : values.silverRecoveredWeight || null,
@@ -771,13 +774,15 @@ export function KcsReturnDialog({
       saving={saving}
       submitDisabled={uploading}
       // Nguội / Vào đá: mọi kết quả QC đều chờ thủ kho xác nhận rồi mới nhập kho, chuyển khâu.
-      submitColor={keeperStage && outcome === 'all' ? 'error' : undefined}
+      submitColor={defectSplit && outcome === 'all' ? 'error' : undefined}
       submitLabel={
         keeperStage
           ? revising
             ? 'Lưu bản sửa'
             : 'Lưu QC'
-          : revising
+          : defectSplit && outcome === 'all'
+            ? 'Lưu QC & chốt Lỗi'
+            : revising
             ? 'Lưu bản sửa & chuyển khâu'
             : photoOnly
               ? 'Xác nhận & chuyển khâu'
@@ -847,7 +852,7 @@ export function KcsReturnDialog({
       </FormRow>
 
 
-      {keeperStage ? (
+      {defectSplit ? (
         <Box>
           <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.75 }}>
             Kết quả QC
@@ -1024,14 +1029,14 @@ export function KcsReturnDialog({
         </Alert>
       ) : null}
 
-      {keeperStage && outcome === 'all' ? null : (
+      {defectSplit && outcome === 'all' ? null : (
       <FormRow columns={photoOnly ? 1 : 2}>
         <FormTextField<ReturnValues>
           name="returnedQty"
           label="Số lượng sản phẩm đạt"
           type="number"
           required
-          helperText={!keeperStage && entry?.handedQty != null ? `Tối đa ${entry.handedQty} sp đã giao` : undefined}
+          helperText={!defectSplit && entry?.handedQty != null ? `Tối đa ${entry.handedQty} sp đã giao` : undefined}
           slotProps={{ htmlInput: { min: 0, max: entry?.handedQty ?? undefined, step: 1 } }}
           transform={(value) => capAt(entry?.handedQty ?? null)(value.replace(/[^\d]/g, ''))}
           rules={{
@@ -1040,7 +1045,7 @@ export function KcsReturnDialog({
               if (!(qty >= 0)) return 'Số lượng sản phẩm đạt không hợp lệ'
               const handed = entry?.handedQty
               if (handed != null && qty > handed) return `Không quá số đã giao (${handed})`
-              if (keeperStage && outcome === 'ok' && qty === 0) return 'Đạt 0 sp — chọn "Lỗi toàn bộ"'
+              if (defectSplit && outcome === 'ok' && qty === 0) return 'Đạt 0 sp — chọn "Lỗi toàn bộ"'
               if (!canReportStageDefect(entry?.stage) && handed !== 0 && qty === 0) {
                 return `Khâu ${STAGE_LABEL[entry!.stage]} không báo lỗi — nhận lại ít nhất 1 sp`
               }
@@ -1077,7 +1082,7 @@ export function KcsReturnDialog({
         </Alert>
       ) : null}
 
-      {keeperStage ? (
+      {defectSplit ? (
         <>
           {defectSection ? (
             <Box sx={{ p: 1.25, border: '1px solid', borderColor: 'error.light', borderRadius: 1 }}>
@@ -1170,6 +1175,18 @@ export function KcsReturnDialog({
               />
             )}
           </FormRow>
+          {stockAtQc ? (
+            <Typography variant="caption" color="text.secondary">
+              {gold
+                ? `Lưu là nhập kho NVL: hàng lỗi + ${word} thừa vào "${recoveredName}".`
+                : 'Lưu là nhập kho NVL: hàng lỗi + S925 thừa vào "Bạc nguyên liệu S925 (A00001)", S999 thừa vào "Bạc S999 thu hồi".'}
+              {outcome === 'all'
+                ? ''
+                : entry?.stage === 'PLATING'
+                  ? ' Hàng đạt nhập kho thành phẩm như cũ.'
+                  : ' Hàng đạt chuyển sang Xi.'}
+            </Typography>
+          ) : null}
         </>
       ) : photoOnly ? null : stockAtQc ? (
         <>
@@ -1217,7 +1234,7 @@ export function KcsReturnDialog({
       {loss ? (
         <Alert severity={LOSS_SEVERITY[lossLevel]} sx={{ py: 0.25 }}>
           {/* Nguội / Vào đá đã có dòng Giao = Đạt + Lỗi + Thiếu ở trên. */}
-          {loss.qty && !keeperStage ? (
+          {loss.qty && !defectSplit ? (
             <Typography variant="body2">
               Hao hụt số lượng: <b>{loss.qty.value} sp</b>
               {loss.qty.percent != null ? ` (${loss.qty.percent.toFixed(2)}%)` : ''}
@@ -1236,13 +1253,19 @@ export function KcsReturnDialog({
         </Alert>
       ) : null}
 
-      {keeperStage && outcome === 'all' && entry ? (
+      {defectSplit && outcome === 'all' && entry ? (
         <Alert severity="error" sx={{ py: 0.25 }}>
-          Lỗi toàn bộ {entry.handedQty ?? ''} sp — phiếu dừng ở khâu {STAGE_LABEL[entry.stage]} sau khi thủ kho xác nhận,
-          không chuyển khâu tiếp. Hàng lỗi về kho NVL.
+          Lỗi toàn bộ {entry.handedQty ?? ''} sp — phiếu dừng ở khâu {STAGE_LABEL[entry.stage]}
+          {keeperStage ? ' sau khi thủ kho xác nhận' : ', chốt Lỗi ngay khi lưu'}, không chuyển khâu tiếp. Hàng lỗi về
+          kho NVL, thủ kho tạo phiếu bù cho số lỗi.
         </Alert>
       ) : null}
-      {allDefect && !keeperStage ? (
+      {defectSplit && outcome === 'partial' && !keeperStage ? (
+        <Alert severity="warning" sx={{ py: 0.25 }}>
+          Hàng lỗi về kho NVL ngay khi lưu, thủ kho tạo phiếu bù cho số lỗi.
+        </Alert>
+      ) : null}
+      {allDefect && !defectSplit ? (
         <Alert severity="warning" sx={{ py: 0.25 }}>
           Đạt 0 sp — phiếu chốt Lỗi.
         </Alert>
