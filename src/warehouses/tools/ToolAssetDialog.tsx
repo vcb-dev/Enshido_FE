@@ -30,7 +30,7 @@ import {
 import { AutocompleteInput, DateField } from '../../components/ui'
 import { useIsMobile } from '../../hooks/useBreakpoint'
 import { stockProfile, unitsForProfile } from '../catalog'
-import { vnToday } from '../warehousePeriod'
+import { getWarehousePeriod, inPeriod, vnToday } from '../warehousePeriod'
 import { invalidateToolQueries, TOOL_WAREHOUSE_CODE } from './toolQueries'
 
 const decimalOf = (raw: string) => Number(raw.replace(',', '.'))
@@ -133,7 +133,11 @@ export function ToolAssetDialog({
       return asset ? updateToolAssetApi(asset.id, payload) : createToolAssetApi(payload)
     },
     onSuccess: (row) => {
-      toast.success(asset ? `Đã cập nhật tài sản ${row.code}` : `Đã thêm tài sản ${row.code}`)
+      // Sổ tài sản chỉ hiện tài sản mua trong kỳ đang xem — báo để không tưởng dòng vừa lưu bị mất.
+      const outside = row.purchasedAt && !inPeriod(row.purchasedAt.slice(0, 10), getWarehousePeriod())
+      toast.success(asset ? `Đã cập nhật tài sản ${row.code}` : `Đã thêm tài sản ${row.code}`, {
+        description: outside ? 'Ngày mua nằm ngoài kỳ đang xem — đổi kỳ để thấy tài sản này.' : undefined,
+      })
       invalidateToolQueries(queryClient)
       onClose()
     },

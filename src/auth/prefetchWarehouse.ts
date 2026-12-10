@@ -23,11 +23,18 @@ export function prefetchWarehouseStock(queryClient: QueryClient, codes: string[]
     )
   }
   if (unique.includes(THANH_PHAM_WAREHOUSE)) {
-    if (queryClient.getQueryState(['finished-goods-stock'])) return
-    void import('../api/finishedGoods').then(({ getFinishedGoodsStockApi }) => {
+    void Promise.all([
+      import('../api/finishedGoods'),
+      import('../warehouses/warehousePeriod'),
+      import('../finishedGoods/fgPeriod'),
+    ]).then(([{ getFinishedGoodsStockApi }, { getWarehousePeriod }, { fgStockPeriodKey }]) => {
+      // Tồn thành phẩm cũng xem theo kỳ đang chọn — kéo đúng key của bảng đó.
+      const period = getWarehousePeriod()
+      const queryKey = fgStockPeriodKey(period)
+      if (queryClient.getQueryState(queryKey)) return
       void queryClient.prefetchQuery({
-        queryKey: ['finished-goods-stock'],
-        queryFn: () => getFinishedGoodsStockApi(),
+        queryKey,
+        queryFn: () => getFinishedGoodsStockApi('', period),
         staleTime: 60_000,
       })
     })

@@ -26,6 +26,7 @@ import {
   type Column,
 } from '../../components/ui'
 import { paginate, useTableParams } from '../../hooks/useTableParams'
+import { inPeriod, useWarehousePeriod } from '../warehousePeriod'
 import { ToolAssetDialog } from './ToolAssetDialog'
 import { invalidateToolQueries } from './toolQueries'
 
@@ -62,6 +63,7 @@ function vnDate(value: string | null) {
  * Tab Tồn của kho dụng cụ = sổ tài sản xưởng: mỗi dòng một mã TS với nhóm, ngày mua, SL, đơn giá,
  * thành tiền, còn trong kho, người đang giữ, trạng thái (tự tính), phòng ban, đã dán mã, kiểm kê,
  * kế toán xác nhận, phân bổ. Thủ kho / QC thêm, sửa, xác nhận kiểm kê; kế toán xác nhận.
+ * Xem theo kỳ chọn trên đầu trang kho: chỉ hiện tài sản có Ngày mua trong kỳ.
  */
 export function ToolAssetsPanel() {
   const { user } = useAuth()
@@ -100,10 +102,13 @@ export function ToolAssetsPanel() {
     onError: (error: Error) => toast.error(error.message),
   })
 
+  const period = useWarehousePeriod()
   const all = useMemo(() => assets.data ?? [], [assets.data])
   const rows = useMemo(() => {
     const needle = params.search.trim().toLowerCase()
     return all.filter((row) => {
+      // Ngày mua bắt buộc khi thêm / sửa tài sản — dòng không có ngày thì không xếp vào kỳ nào.
+      if (!row.purchasedAt || !inPeriod(row.purchasedAt.slice(0, 10), period)) return false
       if (params.group && row.group?.id !== params.group) return false
       if (params.department && row.department !== params.department) return false
       if (params.status && row.status !== params.status) return false
@@ -114,7 +119,7 @@ export function ToolAssetsPanel() {
         .filter(Boolean)
         .some((text) => String(text).toLowerCase().includes(needle))
     })
-  }, [all, params])
+  }, [all, params, period])
   const pageRows = paginate(rows, params.page, params.pageSize)
 
   const columns = useMemo<Column<ToolAsset>[]>(() => {
@@ -309,7 +314,7 @@ export function ToolAssetsPanel() {
   return (
     <Stack spacing={1} sx={{ flex: { md: 1 }, minHeight: { md: 0 } }}>
       <PanelSummaryCard
-        title={filtering ? 'Sổ tài sản (theo bộ lọc)' : 'Sổ tài sản'}
+        title={filtering ? 'Sổ tài sản (theo bộ lọc)' : 'Sổ tài sản — mua trong kỳ'}
         stats={[
           { label: 'Số mã tài sản', value: String(rows.length), tone: 'neutral' },
           { label: 'Tổng thành tiền', value: formatMoney(String(sum((row) => Number(row.purchaseAmount)))), tone: 'stock' },
@@ -324,7 +329,13 @@ export function ToolAssetsPanel() {
         rowKey={(row) => row.id}
         loading={assets.isLoading}
         errorText={assets.error instanceof Error ? assets.error.message : undefined}
-        emptyText={filtering ? 'Không có tài sản khớp bộ lọc.' : 'Chưa có tài sản. Bấm Thêm tài sản để nhập.'}
+        emptyText={
+          filtering
+            ? 'Không có tài sản khớp bộ lọc.'
+            : all.length
+              ? 'Không có tài sản mua trong kỳ này — đổi kỳ ở góc trên trang.'
+              : 'Chưa có tài sản. Bấm Thêm tài sản để nhập.'
+        }
         variant="grid"
         minWidth={2050}
         page={params.page}

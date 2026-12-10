@@ -84,6 +84,11 @@ export type FinishedGoodsStockRow = {
   isOpening?: boolean
   /** Chỉ có khi gọi kèm kỳ: SL / thành tiền đầu kỳ, nhập, xuất, cuối kỳ trong khoảng ngày. */
   period?: FinishedGoodsPeriodFigures | null
+  /**
+   * Chỉ FE: trạng thái kho chốt từ số hiện tại trước khi bảng Tồn thay SL bằng số cuối kỳ — trạng thái
+   * kho luôn là hiện tại, không theo kỳ đang xem.
+   */
+  flowStatus?: FgFlowStatus
 }
 
 export type FinishedGoodsPeriodFigures = {
@@ -108,8 +113,9 @@ export const FG_FLOW_STATUS: Record<FgFlowStatus, { label: string; color: 'warni
 }
 
 export function fgFlowStatus(
-  row: Pick<FinishedGoodsStockRow, 'qty' | 'shippedQty'>,
+  row: Pick<FinishedGoodsStockRow, 'qty' | 'shippedQty' | 'flowStatus'>,
 ): FgFlowStatus {
+  if (row.flowStatus) return row.flowStatus
   const remaining = Number(row.qty) || 0
   const shipped = Number(row.shippedQty) || 0
   if (remaining <= 0 && shipped > 0) return 'SHIPPED'
