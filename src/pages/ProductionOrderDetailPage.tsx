@@ -33,6 +33,7 @@ import EditIcon from '@mui/icons-material/Edit'
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
 import SyncIcon from '@mui/icons-material/Sync'
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
+import DiamondOutlinedIcon from '@mui/icons-material/DiamondOutlined'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWatch } from 'react-hook-form'
 import { useAppForm } from '../components/ui/form/useAppForm'
@@ -54,6 +55,7 @@ import {
   assignSubTicketApi,
   confirmStageApi,
   openOrderStageApi,
+  setStoneOnWaxApi,
   undoFinishOrderApi,
   undoReturnApi,
   updateCastingApi,
@@ -105,6 +107,7 @@ import { ReworkChildren } from '../orders/ReworkChildren'
 import { AssignWorkerDialog } from '../orders/SubTicketDialogs'
 import { stageWorkersFrom } from '../orders/stageWorkers'
 import { KeeperConfirmDialog } from '../orders/KeeperConfirmDialog'
+import { confirmDialog } from '../components/ui/ConfirmDialog'
 import { TicketQcActions } from '../orders/TicketQcActions'
 import { ticketTimeline, TICKET_PHASE_STATUSES, type TicketTimelineRow } from '../orders/ticketTimeline'
 import { useOrderMutation } from '../orders/useOrderMutation'
@@ -244,6 +247,11 @@ export function ProductionOrderDetailPage() {
     (payload: SkipStagesPayload) => skipOrderStagesApi(code, payload),
     'Đã chuyển khâu trên phiếu mẹ',
   )
+  const stoneOnWax = useOrderMutation(
+    code,
+    (value: boolean) => setStoneOnWaxApi(code, value),
+    (value) => (value ? 'Đã đánh dấu vào đá trên sáp' : 'Đã bỏ đánh dấu vào đá trên sáp'),
+  )
   const remove = useMutation({
     mutationFn: () => deleteProductionOrderApi(code),
     onSuccess: () => {
@@ -345,6 +353,15 @@ export function ProductionOrderDetailPage() {
             <StatusChip status={order.status} size="medium" platingSkipped={order.platingSkipped} />
             <SourceChip source={order.source} size="medium" />
             <RequestTypeChip type={order.requestType} size="medium" />
+            {order.stoneOnWax ? (
+              <Chip
+                size="medium"
+                color="warning"
+                variant="outlined"
+                icon={<DiamondOutlinedIcon fontSize="small" />}
+                label="Vào đá trên sáp"
+              />
+            ) : null}
           </Stack>
         }
         subtitle={`Tạo lúc ${formatDateTime(order.createdAt)}${order.createdBy ? ` bởi ${order.createdBy}` : ''}`}
@@ -400,6 +417,32 @@ export function ProductionOrderDetailPage() {
             <EditIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary="Sửa đơn" />
+        </MenuItem>
+        {/* Hàng gắn đá từ lúc sáp không nhập lại S925: QC ghi thừa vào ô Bạc thu hồi (A00189). */}
+        <MenuItem
+          disabled={!isKeeper || locked || stoneOnWax.isPending}
+          onClick={async () => {
+            setMoreMenu(null)
+            const next = !order.stoneOnWax
+            const ok = await confirmDialog({
+              title: next ? 'Đánh dấu vào đá trên sáp?' : 'Bỏ đánh dấu vào đá trên sáp?',
+              message: next
+                ? 'Đơn bạc: QC không ghi được ô "Nguyên liệu thừa S925". Hàng lỗi và bạc thừa các khâu Nguội → Xi nhập mã Bạc thu hồi (A00189). Lượt đã nhập kho giữ nguyên.'
+                : 'QC ghi lại được ô "Nguyên liệu thừa S925"; hàng lỗi + S925 thừa nhập về Bạc nguyên liệu S925 (A00001) như cũ.',
+              confirmLabel: next ? 'Đánh dấu' : 'Bỏ đánh dấu',
+              cancelLabel: 'Huỷ',
+              tone: 'info',
+            })
+            if (ok) stoneOnWax.mutate(next)
+          }}
+        >
+          <ListItemIcon>
+            <DiamondOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary={order.stoneOnWax ? 'Bỏ đánh dấu vào đá trên sáp' : 'Đánh dấu vào đá trên sáp'}
+            secondary={order.stoneOnWax ? undefined : 'Thừa + hàng lỗi không vào S925'}
+          />
         </MenuItem>
         <MenuItem
           disabled={locked || shipped || !canChangeStatus}
@@ -1070,6 +1113,7 @@ export function ProductionOrderDetailPage() {
         entry={keeperTarget}
         skipsStone={skipsStone(order)}
         metalType={order.metalType}
+        stoneOnWax={order.stoneOnWax}
         stone3dWeight={order.stoneWeight}
         orderQty={order.qty}
         ticketCode={
@@ -1691,6 +1735,7 @@ function InfoGrid({ order }: { order: ProductionOrderDetail }) {
     ['Trọng lượng (g)', order.weight != null ? formatQty(order.weight) : null],
     ['Nội dung khắc laser', order.laserEngraving],
     ['Yêu cầu khác', order.otherRequirements],
+    ['Vào đá trên sáp', order.stoneOnWax ? 'Có — thừa + hàng lỗi vào Bạc thu hồi (A00189)' : null],
   ]
 
   // Đơn không tách thì Phân đơn luôn là 1/1 — giấu cả nhóm cho đỡ rối.

@@ -447,6 +447,8 @@ export function KcsReturnDialog({
   const word = metalWord(metal)
   const recoveredName = recoveredMaterialName(metal)
   const spareLabel = gold ? `Nguyên liệu ${word} thừa (g)` : 'Nguyên liệu thừa S925 (g)'
+  /** Đơn bạc vào đá trên sáp: không có ô S925 thừa — hàng lỗi + bạc thừa vào Bạc thu hồi A00189. */
+  const onWax = !gold && order.stoneOnWax === true
   /** Nguội / Vào đá / Đánh bóng / Xi: QC chọn kết quả trước — form chỉ hiện ô của kết quả đó. */
   const [outcome, setOutcome] = useState<QcOutcome>('ok')
   const form = useAppForm<ReturnValues>({
@@ -487,9 +489,13 @@ export function KcsReturnDialog({
         defectQty: entry.defectQty != null ? String(entry.defectQty) : '',
         defectReason: entry.defectReason ?? '',
         btpRecoveredWeight: entry.btpRecoveredWeight ?? '',
-        silverRecoveredWeight: entry.silverRecoveredWeight ?? '',
+        // Đánh dấu vào đá trên sáp sau lần QC trước: số S925 cũ dồn sang ô bạc thu hồi thừa.
+        silverRecoveredWeight: onWax ? '' : (entry.silverRecoveredWeight ?? ''),
         scrapS999Weight: entry.scrapS999Weight ?? '',
-        scrapRecoveredWeight: entry.scrapRecoveredWeight ?? '',
+        scrapRecoveredWeight:
+          onWax && Number(entry.silverRecoveredWeight ?? 0) > 0
+            ? String(round4(Number(entry.silverRecoveredWeight) + Number(entry.scrapRecoveredWeight ?? 0)))
+            : (entry.scrapRecoveredWeight ?? ''),
         returnedStones: returnedStonesOf(entry),
         legacyReturnedCount: legacyCount,
         note: '',
@@ -514,7 +520,7 @@ export function KcsReturnDialog({
       note: '',
       images: [],
     })
-  }, [entry, form])
+  }, [entry, form, onWax])
   const returnedStones = useWatch({ control: form.control, name: 'returnedStones' }) ?? []
 
   const [returnedQty, returnedSilver, btp, silverRecovered, scrapS999, scrapRecovered] = useWatch({
@@ -765,7 +771,7 @@ export function KcsReturnDialog({
       // Đơn vàng / đồng không có ô này (thu hồi một mã theo kim loại của đơn).
       scrapRecoveredWeight: (keeperStage || stockAtQc) && !gold ? values.scrapRecoveredWeight || null : null,
       btpRecoveredWeight: photoOnly ? null : values.btpRecoveredWeight || null,
-      silverRecoveredWeight: photoOnly ? null : values.silverRecoveredWeight || null,
+      silverRecoveredWeight: photoOnly || onWax ? null : values.silverRecoveredWeight || null,
       ...(stoneStage && entry?.stoneLines.length
         ? {
             returnedStones: values.returnedStones
@@ -1186,12 +1192,19 @@ export function KcsReturnDialog({
               ) : null}
             </Typography>
           ) : null}
+          {onWax ? (
+            <Alert severity="info" sx={{ py: 0.25 }}>
+              Đơn <b>vào đá trên sáp</b> — không nhập lại S925: hàng lỗi và bạc thừa vào mã Bạc thu hồi (A00189).
+            </Alert>
+          ) : null}
           <FormRow columns={gold ? 1 : 2}>
-            <FormQtyField<ReturnValues>
-              name="silverRecoveredWeight"
-              label={spareLabel}
-              rules={silverRules('silverRecoveredWeight')}
-            />
+            {onWax ? null : (
+              <FormQtyField<ReturnValues>
+                name="silverRecoveredWeight"
+                label={spareLabel}
+                rules={silverRules('silverRecoveredWeight')}
+              />
+            )}
             {gold ? null : (
               <FormQtyField<ReturnValues>
                 name="scrapS999Weight"
@@ -1213,7 +1226,9 @@ export function KcsReturnDialog({
             <Typography variant="caption" color="text.secondary">
               {gold
                 ? `Lưu là nhập kho NVL: hàng lỗi + ${word} thừa vào "${recoveredName}".`
-                : 'Lưu là nhập kho NVL: hàng lỗi + S925 thừa vào "Bạc nguyên liệu S925 (A00001)", S999 thừa vào "Bạc S999 thu hồi", bạc thu hồi thừa vào "Bạc thu hồi (A00189)".'}
+                : onWax
+                  ? 'Lưu là nhập kho NVL: hàng lỗi + bạc thu hồi thừa vào "Bạc thu hồi (A00189)", S999 thừa vào "Bạc S999 thu hồi".'
+                  : 'Lưu là nhập kho NVL: hàng lỗi + S925 thừa vào "Bạc nguyên liệu S925 (A00001)", S999 thừa vào "Bạc S999 thu hồi", bạc thu hồi thừa vào "Bạc thu hồi (A00189)".'}
               {outcome === 'all'
                 ? ''
                 : entry?.stage === 'PLATING'
