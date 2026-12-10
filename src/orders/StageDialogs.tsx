@@ -366,7 +366,13 @@ export function AssignReceiptDialog({
 // ---------------------------------------------------------------- QC nhận lại
 
 /** Các ô cân QC ghi — cộng lại không vượt bạc vào khâu (+ đá ở Vào đá). */
-const SILVER_FIELDS = ['returnedSilverWeight', 'btpRecoveredWeight', 'silverRecoveredWeight', 'scrapS999Weight'] as const
+const SILVER_FIELDS = [
+  'returnedSilverWeight',
+  'btpRecoveredWeight',
+  'silverRecoveredWeight',
+  'scrapS999Weight',
+  'scrapRecoveredWeight',
+] as const
 type SilverField = (typeof SILVER_FIELDS)[number]
 
 /** Kết quả QC ở Nguội / Vào đá: không lỗi, lỗi một phần, lỗi toàn bộ (phiếu dừng ở khâu này). */
@@ -388,6 +394,8 @@ type ReturnValues = {
   silverRecoveredWeight: string
   /** Nguội / Vào đá: S999 thừa (g). */
   scrapS999Weight: string
+  /** Nguội → Xi: bạc thu hồi thừa (g) — hàng vào đá trên sáp, nhập mã Bạc thu hồi A00189 thay vì S925. */
+  scrapRecoveredWeight: string
   /** Vào đá của phiếu con: TL gói đá thừa theo từng mã đã cấp (ct — gửi API đổi ra g). */
   /** `count`: số viên thừa QC đếm — chỉ mã cấp kèm số viên; mã chỉ cấp theo ct để trống. */
   returnedStones: Array<{ materialId: string; weight: string; count: string; brokenWeight: string; brokenCount: string }>
@@ -451,6 +459,7 @@ export function KcsReturnDialog({
       btpRecoveredWeight: '',
       silverRecoveredWeight: '',
       scrapS999Weight: '',
+      scrapRecoveredWeight: '',
       returnedStones: [],
       legacyReturnedCount: '',
       note: '',
@@ -480,6 +489,7 @@ export function KcsReturnDialog({
         btpRecoveredWeight: entry.btpRecoveredWeight ?? '',
         silverRecoveredWeight: entry.silverRecoveredWeight ?? '',
         scrapS999Weight: entry.scrapS999Weight ?? '',
+        scrapRecoveredWeight: entry.scrapRecoveredWeight ?? '',
         returnedStones: returnedStonesOf(entry),
         legacyReturnedCount: legacyCount,
         note: '',
@@ -498,6 +508,7 @@ export function KcsReturnDialog({
       btpRecoveredWeight: '',
       silverRecoveredWeight: '',
       scrapS999Weight: '',
+      scrapRecoveredWeight: '',
       returnedStones: returnedStonesOf(entry),
       legacyReturnedCount: '',
       note: '',
@@ -506,9 +517,16 @@ export function KcsReturnDialog({
   }, [entry, form])
   const returnedStones = useWatch({ control: form.control, name: 'returnedStones' }) ?? []
 
-  const [returnedQty, returnedSilver, btp, silverRecovered, scrapS999] = useWatch({
+  const [returnedQty, returnedSilver, btp, silverRecovered, scrapS999, scrapRecovered] = useWatch({
     control: form.control,
-    name: ['returnedQty', 'returnedSilverWeight', 'btpRecoveredWeight', 'silverRecoveredWeight', 'scrapS999Weight'],
+    name: [
+      'returnedQty',
+      'returnedSilverWeight',
+      'btpRecoveredWeight',
+      'silverRecoveredWeight',
+      'scrapS999Weight',
+      'scrapRecoveredWeight',
+    ],
   })
   /** Nguội / Vào đá: kết quả QC chờ thủ kho xác nhận rồi mới nhập kho, chuyển khâu. */
   const keeperStage =
@@ -643,14 +661,18 @@ export function KcsReturnDialog({
     const handedSilver = silverInText != null ? Number(silverInText) : null
     // Đá giao cộng vào vế giao vì QC cân cả cụm; % vẫn tính trên bạc vào khâu (đá không hao).
     const back =
-      Number(returnedSilver) + (Number(btp) || 0) + (Number(silverRecovered) || 0) + (Number(scrapS999) || 0)
+      Number(returnedSilver) +
+      (Number(btp) || 0) +
+      (Number(silverRecovered) || 0) +
+      (Number(scrapS999) || 0) +
+      (Number(scrapRecovered) || 0)
     const silver =
       handedSilver != null && returnedSilver
         ? lossOf(handedSilver + stone, back, handedSilver)
         : null
     // Chưa cân bạc mà hàng về đủ thì chưa có gì để cảnh báo — đừng hiện ô xanh trống rỗng.
     return silver || (qty && qty.value !== 0) ? { qty, silver } : null
-  }, [entry, returnedQty, returnedSilver, stone, btp, silverRecovered, scrapS999, silverInText])
+  }, [entry, returnedQty, returnedSilver, stone, btp, silverRecovered, scrapS999, scrapRecovered, silverInText])
   // Bạc quyết định màu cảnh báo; thiếu sản phẩm thì ít nhất cũng phải vàng để QC soi lại.
   const silverLevel = silverLossLevel(loss?.silver?.percent?.toFixed(2) ?? null) ?? 'ok'
   const lossLevel = silverLevel === 'ok' && (loss?.qty?.value ?? 0) > 0 ? 'warn' : silverLevel
@@ -701,7 +723,7 @@ export function KcsReturnDialog({
   useEffect(() => {
     const filled = SILVER_FIELDS.filter((name) => form.getValues(name) !== '')
     if (filled.length) void form.trigger(filled)
-  }, [returnedSilver, btp, silverRecovered, scrapS999, form])
+  }, [returnedSilver, btp, silverRecovered, scrapS999, scrapRecovered, form])
 
   const revising = entry?.returnedAt != null
   const title = revising
@@ -713,7 +735,8 @@ export function KcsReturnDialog({
       Number(values.returnedSilverWeight || 0) +
       Number(values.btpRecoveredWeight || 0) +
       Number(values.silverRecoveredWeight || 0) +
-      Number(values.scrapS999Weight || 0)
+      Number(values.scrapS999Weight || 0) +
+      Number(values.scrapRecoveredWeight || 0)
     if (
       !photoOnly &&
       silverLimit != null &&
@@ -739,6 +762,8 @@ export function KcsReturnDialog({
       ...(defectSplit && outcome === 'all' ? { returnedQty: 0, returnedSilverWeight: '0' } : {}),
       defectReason: defectSplit && !defectSection ? null : values.defectReason.trim() || null,
       scrapS999Weight: keeperStage || stockAtQc ? values.scrapS999Weight || null : null,
+      // Đơn vàng / đồng không có ô này (thu hồi một mã theo kim loại của đơn).
+      scrapRecoveredWeight: (keeperStage || stockAtQc) && !gold ? values.scrapRecoveredWeight || null : null,
       btpRecoveredWeight: photoOnly ? null : values.btpRecoveredWeight || null,
       silverRecoveredWeight: photoOnly ? null : values.silverRecoveredWeight || null,
       ...(stoneStage && entry?.stoneLines.length
@@ -1174,12 +1199,21 @@ export function KcsReturnDialog({
                 rules={silverRules('scrapS999Weight')}
               />
             )}
+            {/* Hàng vào đá trên sáp không được nhập lại S925 — phần thừa vào mã Bạc thu hồi. */}
+            {gold ? null : (
+              <FormQtyField<ReturnValues>
+                name="scrapRecoveredWeight"
+                label="Bạc thu hồi thừa (g)"
+                helperText="Vào mã A00189, không vào S925"
+                rules={silverRules('scrapRecoveredWeight')}
+              />
+            )}
           </FormRow>
           {stockAtQc ? (
             <Typography variant="caption" color="text.secondary">
               {gold
                 ? `Lưu là nhập kho NVL: hàng lỗi + ${word} thừa vào "${recoveredName}".`
-                : 'Lưu là nhập kho NVL: hàng lỗi + S925 thừa vào "Bạc nguyên liệu S925 (A00001)", S999 thừa vào "Bạc S999 thu hồi".'}
+                : 'Lưu là nhập kho NVL: hàng lỗi + S925 thừa vào "Bạc nguyên liệu S925 (A00001)", S999 thừa vào "Bạc S999 thu hồi", bạc thu hồi thừa vào "Bạc thu hồi (A00189)".'}
               {outcome === 'all'
                 ? ''
                 : entry?.stage === 'PLATING'

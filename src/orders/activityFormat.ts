@@ -48,6 +48,7 @@ const FIELD_LABEL: Record<string, string> = {
   goodWeight: 'TL hàng đạt (g)',
   defectQty: 'Hàng lỗi (sp)',
   scrapS999Weight: 'S999 thừa (g)',
+  scrapRecoveredWeight: 'Bạc thu hồi thừa (g)',
   stockInboundCount: 'Số phiếu nhập kho',
   stockInboundIds: 'Phiếu nhập kho',
   acceptedBy: 'Thợ xác nhận',

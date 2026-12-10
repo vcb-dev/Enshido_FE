@@ -13,6 +13,7 @@ const entry = (over: Partial<StageEntry>): StageEntry =>
     btpRecoveredWeight: null,
     silverRecoveredWeight: null,
     scrapS999Weight: null,
+    scrapRecoveredWeight: null,
     stoneLines: [line('3', '0.9')],
     ...over,
   }) as StageEntry

@@ -29,6 +29,7 @@ function entry(over: Partial<StageEntry> = {}): StageEntry {
     returnedAt: null,
     defectQty: null,
     scrapS999Weight: null,
+    scrapRecoveredWeight: null,
     confirmedAt: null,
     confirmedByName: null,
     kcsRevisionCount: 0,
