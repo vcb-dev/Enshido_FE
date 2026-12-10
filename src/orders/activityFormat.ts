@@ -49,6 +49,7 @@ const FIELD_LABEL: Record<string, string> = {
   defectQty: 'Hàng lỗi (sp)',
   scrapS999Weight: 'S999 thừa (g)',
   scrapRecoveredWeight: 'Bạc thu hồi thừa (g)',
+  stoneOnWax: 'Vào đá trên sáp',
   stockInboundCount: 'Số phiếu nhập kho',
   stockInboundIds: 'Phiếu nhập kho',
   acceptedBy: 'Thợ xác nhận',
@@ -96,6 +97,7 @@ function fieldValue(key: string, value: unknown) {
 
 function formatValue(value: unknown): string {
   if (value == null || value === '') return '—'
+  if (typeof value === 'boolean') return value ? 'Có' : 'Không'
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return formatDateTime(value)
   if (Array.isArray(value)) return value.map(formatValue).join(', ')
   if (typeof value === 'object') return formatObject(value)
