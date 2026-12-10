@@ -100,6 +100,13 @@ export function KeeperConfirmDialog({
           warehouse: gold ? recoveredWarehouse : 'Kho NVL (Bạc S999 thu hồi)',
           show: Number(entry.scrapS999Weight ?? 0) > 0,
         },
+        {
+          label: gold ? `Nguyên liệu ${word} thừa (ô bạc thu hồi)` : 'Bạc thu hồi thừa',
+          qty: '—',
+          weight: formatQty(entry.scrapRecoveredWeight ?? '0'),
+          warehouse: gold ? recoveredWarehouse : 'Kho NVL (Bạc thu hồi A00189)',
+          show: Number(entry.scrapRecoveredWeight ?? 0) > 0,
+        },
       ]
     : []
   const visible = lines.filter((line) => line.show)

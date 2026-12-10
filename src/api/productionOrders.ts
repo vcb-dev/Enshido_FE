@@ -216,6 +216,8 @@ export type StageEntry = {
   /** Lý do hàng lỗi QC ghi lúc nhận lại. */
   defectReason?: string | null
   scrapS999Weight: string | null
+  /** Bạc thu hồi thừa (g) QC cân — nhập mã Bạc thu hồi A00189, không vào S925. */
+  scrapRecoveredWeight: string | null
   confirmedAt: string | null
   confirmedByName: string | null
   /** Số lần QC đã sửa lại kết quả (tối đa 3 trước khi thủ kho xác nhận). */
@@ -691,6 +693,8 @@ export type ReturnPayload = {
   defectReason?: string | null
   /** Nguội / Vào đá: TL nguyên liệu thừa S999 (g). */
   scrapS999Weight?: string | null
+  /** Nguội → Xi: TL bạc thu hồi thừa (g) — mã Bạc thu hồi A00189. */
+  scrapRecoveredWeight?: string | null
   btpRecoveredWeight?: string | null
   silverRecoveredWeight?: string | null
   note?: string
