@@ -13,7 +13,7 @@ import { vnDayOf } from '../warehouses/warehousePeriod'
 import { fgWeightOf } from './fgWeight'
 
 /**
- * Báo cáo chi phí thành phẩm (xuất Excel ở tab Tồn kho thành phẩm) — để đưa lên phần mềm kế toán.
+ * Sheet "Chi phí thành phẩm" trong hộp thoại Xuất Excel kiểm kê — để đưa lên phần mềm kế toán.
  * Người xuất tự tick cột: có cột nào ở nhóm Chi phí thì mỗi khoản chi phí một dòng (thông tin thành
  * phẩm lặp lại từng dòng); không tick cột chi phí nào thì mỗi thành phẩm một dòng.
  * Số chi phí lấy đúng bảng giá vốn của đơn (NVL xuất gắn đơn − thu hồi + tiền công + chi phí khác).
@@ -220,7 +220,7 @@ export const FG_COST_COLUMNS: FgCostColumn[] = [
   { key: 'dueDate', label: 'Ngày hẹn giao', group: 'order', width: 11, value: ({ order }) => excelDay(order?.dueDate) },
   { key: 'cutAt', label: 'Ngày cắt cây', group: 'order', width: 11, value: ({ order }) => excelDay(order?.cutAt) },
 
-  // Kho & giá vốn — số đầu kỳ / nhập / xuất / cuối kỳ theo kỳ đang xem trên bảng Tồn
+  // Kho & giá vốn — số đầu kỳ / nhập / xuất / cuối kỳ theo kỳ chọn khi xuất
   { key: 'receivedAt', label: 'Ngày nhập kho', group: 'stock', width: 11, value: ({ row }) => excelDay(row.receivedAt) },
   { key: 'receivedByName', label: 'Người nhập kho', group: 'stock', width: 16, value: ({ row }) => text(row.receivedByName) },
   { key: 'openingQty', label: 'SL đầu kỳ', group: 'stock', width: 9, value: ({ row }) => n(row.openingQty) },
@@ -247,7 +247,7 @@ export function exportsPerLine(columnKeys: readonly string[]) {
 
 /**
  * Sheet báo cáo chi phí: dòng 1 là tiêu đề cột (để nhập thẳng vào phần mềm kế toán), cột theo thứ tự
- * danh mục, giữ thứ tự thành phẩm như bảng Tồn. Thành phẩm không có khoản chi phí nào (hoặc không có
+ * danh mục, giữ thứ tự thành phẩm như sheet kiểm kê thành phẩm. Thành phẩm không có khoản chi phí nào (hoặc không có
  * trong báo cáo) vẫn ra một dòng, cột chi phí để trống.
  */
 export function buildFgCostSheet(input: {

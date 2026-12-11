@@ -48,7 +48,6 @@ import { ShipmentFormDialog } from '../finishedGoods/ShipmentFormDialog'
 import { ReceiveFormDialog } from '../finishedGoods/ReceiveFormDialog'
 import { ReceiveStockDialog } from '../finishedGoods/ReceiveStockDialog'
 import { FinishedGoodsStockDialog } from '../finishedGoods/StockFormDialog'
-import { FgCostExportButton } from '../finishedGoods/CostExportDialog'
 import { StockFigureGrid } from '../warehouses/StockFigureGrid'
 import { ImageLightbox, ZoomThumb, type LightboxImage } from '../components/ImageLightbox'
 import { THANH_PHAM_WAREHOUSE, stockProfile, warehouseByCode, type WarehouseSectionCode } from '../warehouses/catalog'
@@ -416,7 +415,6 @@ function FinishedGoodsStockTable() {
               </Button>
             ) : null}
             <Box sx={{ flex: 1, minWidth: 8 }} />
-            <FgCostExportButton rows={visible} period={period} />
             {canEdit && picked.length ? (
               <>
                 <Button size="small" onClick={() => setSelected([])}>

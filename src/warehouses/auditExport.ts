@@ -419,6 +419,14 @@ export function finishedGoodsAuditColumns(): AuditColumn<FinishedGoodsStockRow>[
   return [...info, ...extras, ...figures, ...audit]
 }
 
+/**
+ * Thành phẩm đưa vào file: số theo kỳ thay số tích luỹ (trạng thái kho chốt theo số hiện tại trước
+ * khi thay), bỏ đơn không có tồn / phát sinh trong kỳ. Sheet kiểm kê và sheet chi phí dùng chung.
+ */
+export function fgAuditRows(items: FinishedGoodsStockRow[]) {
+  return items.map(withFgPeriodFigures).filter(hasFgActivity)
+}
+
 export function finishedGoodsAuditSheet(input: {
   name: string
   title: string
@@ -426,8 +434,7 @@ export function finishedGoodsAuditSheet(input: {
   items: FinishedGoodsStockRow[]
   picked?: readonly string[]
 }): XlsxSheet {
-  // Số theo kỳ thay số tích luỹ; trạng thái kho chốt theo số hiện tại trước khi thay.
-  const rows = input.items.map(withFgPeriodFigures).filter(hasFgActivity)
+  const rows = fgAuditRows(input.items)
   return renderAuditSheet({
     name: input.name,
     title: input.title,

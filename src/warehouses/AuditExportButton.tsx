@@ -24,6 +24,16 @@ import { getFinishedGoodsStockApi } from '../api/finishedGoods'
 import { getToolAssetsApi } from '../api/tools'
 import { getRepairItemsApi } from '../api/repairs'
 import { downloadXlsx, type XlsxSheet } from '../dashboard/xlsx'
+import { FG_COST_COLUMNS } from '../finishedGoods/costExport'
+import {
+  canExportFgCost,
+  FgCostColumnPicker,
+  fgCostChoiceError,
+  fgCostSheet,
+  loadFgCostChoice,
+  saveFgCostChoice,
+  type FgCostChoice,
+} from '../finishedGoods/FgCostColumnPicker'
 import {
   REPAIR_WAREHOUSE,
   THANH_PHAM_WAREHOUSE,
@@ -46,6 +56,7 @@ import {
   activeAuditColumns,
   auditColumnsFor,
   defaultAuditKeys,
+  fgAuditRows,
   finishedGoodsAuditSheet,
   formatDay,
   repairAuditSheet,
@@ -72,21 +83,29 @@ function presetPeriod(preset: Exclude<Preset, 'custom'>): WarehousePeriod {
   return monthPeriod(shiftMonth(today.slice(0, 7), -1))
 }
 
-/** Thủ kho (và admin) xuất file kiểm kê; chỉ gồm các kho tài khoản được xem. */
-export function canExportAudit(user: PermissionUser | null | undefined) {
+/** Thủ kho xuất sheet kiểm kê các kho được xem. */
+function canExportWarehouses(user: PermissionUser | null | undefined) {
   return can(user, Permission.WAREHOUSE_KEEPER) && visibleWarehouses(user).length > 0
 }
+
+/** Thủ kho (và admin) xuất kiểm kê; kế toán vào được để xuất sheet Chi phí thành phẩm. */
+export function canExportAudit(user: PermissionUser | null | undefined) {
+  return canExportWarehouses(user) || canExportFgCost(user)
+}
+
+type FgStockLoader = () => ReturnType<typeof getFinishedGoodsStockApi>
 
 async function buildSheet(
   warehouse: WarehouseDef,
   period: WarehousePeriod,
   today: string,
   picked: readonly string[],
+  loadFgStock: FgStockLoader,
 ): Promise<XlsxSheet> {
   const title = `KIỂM KÊ ${warehouse.name.toUpperCase()}`
   const name = warehouse.shortName.replace(/^Kho /, '')
   if (warehouse.code === THANH_PHAM_WAREHOUSE) {
-    const data = await getFinishedGoodsStockApi('', period)
+    const data = await loadFgStock()
     return finishedGoodsAuditSheet({ name, title, period, items: data.items, picked })
   }
   if (warehouse.code === TOOL_WAREHOUSE) {
@@ -142,14 +161,22 @@ export function AuditExportButton() {
 
 function AuditExportDialog({ onClose }: { onClose: () => void }) {
   const { user } = useAuth()
-  const warehouses = visibleWarehouses(user)
+  const warehouses = canExportWarehouses(user) ? visibleWarehouses(user) : []
+  const showCost = canExportFgCost(user)
   const [preset, setPreset] = useState<Preset>('thisMonth')
   const [period, setPeriod] = useState<WarehousePeriod>(() => presetPeriod('thisMonth'))
   const [selected, setSelected] = useState<Set<WarehouseCode>>(() => new Set(warehouses.map((w) => w.code)))
   const [busy, setBusy] = useState(false)
   // Danh mục cột không phụ thuộc kỳ nên đọc một lần lúc mở hộp thoại.
   const [picked, setPicked] = useState<PickedColumns>(() => loadPickedColumns(warehouses, period))
-  const [expanded, setExpanded] = useState<WarehouseCode | null>(null)
+  const [expanded, setExpanded] = useState<WarehouseCode | 'cost' | null>(null)
+  const [cost, setCost] = useState<FgCostChoice>(() => {
+    const saved = loadFgCostChoice()
+    // Tài khoản chỉ xuất được chi phí (kế toán) thì tick sẵn — không còn sheet nào khác.
+    return warehouses.length ? saved : { ...saved, enabled: true }
+  })
+  const costOn = showCost && cost.enabled
+  const costError = costOn ? fgCostChoiceError(cost) : null
   const pickedOf = (code: WarehouseCode) => picked[code] ?? []
   const columnsOf = (code: WarehouseCode) => auditColumnsFor(code, period)
   const activeCount = (code: WarehouseCode) => activeAuditColumns(columnsOf(code), pickedOf(code)).length
@@ -169,19 +196,34 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
     })
 
   const noColumns = warehouses.filter((w) => selected.has(w.code) && activeCount(w.code) === 0)
-  const valid = isValidPeriod(period) && selected.size > 0 && noColumns.length === 0
+  const valid = isValidPeriod(period) && (selected.size > 0 || costOn) && noColumns.length === 0 && !costError
 
   const exportFile = async () => {
     if (!valid) return
     setBusy(true)
     try {
       const today = vnToday()
-      // Giữ thứ tự kho như danh sách Kho.
+      // Sheet kiểm kê thành phẩm và sheet chi phí dùng chung một lần tải tồn thành phẩm.
+      let fgStock: ReturnType<FgStockLoader> | null = null
+      const loadFgStock: FgStockLoader = () => (fgStock ??= getFinishedGoodsStockApi('', period))
+      // Giữ thứ tự kho như danh sách Kho; sheet chi phí đứng ngay sau sheet thành phẩm (hoặc cuối).
       const chosen = warehouses.filter((w) => selected.has(w.code))
-      const sheets = await Promise.all(chosen.map((w) => buildSheet(w, period, today, pickedOf(w.code))))
-      downloadXlsx(`kiem-ke-kho-${period.from}_${period.to}`, sheets)
+      const jobs: Array<Promise<XlsxSheet>> = []
+      for (const warehouse of chosen) {
+        jobs.push(buildSheet(warehouse, period, today, pickedOf(warehouse.code), loadFgStock))
+        if (costOn && warehouse.code === THANH_PHAM_WAREHOUSE) {
+          jobs.push(loadFgStock().then((data) => fgCostSheet(fgAuditRows(data.items), cost)))
+        }
+      }
+      if (costOn && !chosen.some((w) => w.code === THANH_PHAM_WAREHOUSE)) {
+        jobs.push(loadFgStock().then((data) => fgCostSheet(fgAuditRows(data.items), cost)))
+      }
+      const sheets = await Promise.all(jobs)
+      const onlyCost = costOn && chosen.length === 0
+      downloadXlsx(`${onlyCost ? 'chi-phi-thanh-pham' : 'kiem-ke-kho'}-${period.from}_${period.to}`, sheets)
       localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(picked))
-      toast.success(`Đã xuất file kiểm kê ${sheets.length} kho`)
+      if (showCost) saveFgCostChoice(cost)
+      toast.success(onlyCost ? 'Đã xuất file chi phí thành phẩm' : `Đã xuất file kiểm kê ${sheets.length} sheet`)
       onClose()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Không xuất được file kiểm kê')
@@ -243,57 +285,99 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
             ) : null}
           </Stack>
 
-          <Stack spacing={0.5}>
-            <Typography variant="subtitle2">Kho (mỗi kho một sheet) và cột xuất</Typography>
-            {warehouses.map((warehouse) => {
-              const columns = columnsOf(warehouse.code)
-              const open = expanded === warehouse.code
-              const count = activeCount(warehouse.code)
-              return (
-                <Box key={warehouse.code}>
-                  <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                    <CheckboxInput
-                      label={warehouse.shortName}
-                      checked={selected.has(warehouse.code)}
-                      onChange={(checked) => toggle(warehouse.code, checked)}
-                      disabled={busy}
-                    />
-                    <Button
-                      size="small"
-                      color={count === 0 && selected.has(warehouse.code) ? 'error' : 'primary'}
-                      endIcon={
-                        <ExpandMoreIcon sx={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />
-                      }
-                      onClick={() => setExpanded(open ? null : warehouse.code)}
-                      disabled={busy || !selected.has(warehouse.code)}
-                      aria-expanded={open}
-                      sx={{ whiteSpace: 'nowrap' }}
-                    >
-                      Chọn cột ({count}/{columns.length})
-                    </Button>
-                  </Stack>
-                  <Collapse in={open && selected.has(warehouse.code)} unmountOnExit>
-                    <AuditColumnPicker
-                      columns={columns}
-                      picked={pickedOf(warehouse.code)}
-                      disabled={busy}
-                      onChange={(keys) => setPicked((current) => ({ ...current, [warehouse.code]: keys }))}
-                    />
-                  </Collapse>
-                </Box>
-              )
-            })}
-            {noColumns.length ? (
-              <Typography variant="body2" color="error">
-                {noColumns.map((w) => w.shortName).join(', ')} chưa có cột nào để xuất.
-              </Typography>
-            ) : null}
-          </Stack>
+          {warehouses.length ? (
+            <Stack spacing={0.5}>
+              <Typography variant="subtitle2">Kho (mỗi kho một sheet) và cột xuất</Typography>
+              {warehouses.map((warehouse) => {
+                const columns = columnsOf(warehouse.code)
+                const open = expanded === warehouse.code
+                const count = activeCount(warehouse.code)
+                return (
+                  <Box key={warehouse.code}>
+                    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                      <CheckboxInput
+                        label={warehouse.shortName}
+                        checked={selected.has(warehouse.code)}
+                        onChange={(checked) => toggle(warehouse.code, checked)}
+                        disabled={busy}
+                      />
+                      <Button
+                        size="small"
+                        color={count === 0 && selected.has(warehouse.code) ? 'error' : 'primary'}
+                        endIcon={
+                          <ExpandMoreIcon sx={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />
+                        }
+                        onClick={() => setExpanded(open ? null : warehouse.code)}
+                        disabled={busy || !selected.has(warehouse.code)}
+                        aria-expanded={open}
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        Chọn cột ({count}/{columns.length})
+                      </Button>
+                    </Stack>
+                    <Collapse in={open && selected.has(warehouse.code)} unmountOnExit>
+                      <AuditColumnPicker
+                        columns={columns}
+                        picked={pickedOf(warehouse.code)}
+                        disabled={busy}
+                        onChange={(keys) => setPicked((current) => ({ ...current, [warehouse.code]: keys }))}
+                      />
+                    </Collapse>
+                  </Box>
+                )
+              })}
+              {noColumns.length ? (
+                <Typography variant="body2" color="error">
+                  {noColumns.map((w) => w.shortName).join(', ')} chưa có cột nào để xuất.
+                </Typography>
+              ) : null}
+            </Stack>
+          ) : null}
+
+          {showCost ? (
+            <Stack spacing={0.5}>
+              <Typography variant="subtitle2">Báo cáo chi phí (đưa lên phần mềm kế toán)</Typography>
+              <Box>
+                <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                  <CheckboxInput
+                    label="Chi phí thành phẩm — mã NVL, số lượng, ĐVT, giá trị…"
+                    checked={cost.enabled}
+                    onChange={(enabled) => setCost((current) => ({ ...current, enabled }))}
+                    disabled={busy}
+                  />
+                  <Button
+                    size="small"
+                    color={costError ? 'error' : 'primary'}
+                    endIcon={
+                      <ExpandMoreIcon
+                        sx={{ transform: expanded === 'cost' ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }}
+                      />
+                    }
+                    onClick={() => setExpanded(expanded === 'cost' ? null : 'cost')}
+                    disabled={busy || !cost.enabled}
+                    aria-expanded={expanded === 'cost'}
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
+                    Chọn cột ({cost.columns.length}/{FG_COST_COLUMNS.length})
+                  </Button>
+                </Stack>
+                <Collapse in={expanded === 'cost' && cost.enabled} unmountOnExit>
+                  <FgCostColumnPicker choice={cost} disabled={busy} onChange={setCost} />
+                </Collapse>
+              </Box>
+              {costError ? (
+                <Typography variant="body2" color="error">
+                  {costError}
+                </Typography>
+              ) : null}
+            </Stack>
+          ) : null}
 
           <Typography variant="body2" color="text.secondary">
             Kho NVL / BTP / thành phẩm: tồn đầu kỳ, nhập, xuất, tồn cuối kỳ trong kỳ — kèm cột Thực tế để điền
             khi đếm / cân, cột Chênh lệch tự tính. Kho dụng cụ là sổ tài sản hiện tại; kho sửa chữa là hàng có
-            trong kho trong kỳ.
+            trong kho trong kỳ. Chi phí thành phẩm là sheet riêng: thành phẩm có tồn hoặc phát sinh trong kỳ, dòng
+            đầu là tiêu đề cột để nhập phần mềm kế toán.
           </Typography>
         </Stack>
       </DialogContent>

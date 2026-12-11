@@ -291,7 +291,7 @@ export type FgCostReportItem = {
   costing: OrderCosting
 }
 
-/** Báo cáo chi phí các thành phẩm (thủ kho / kế toán) — gửi mã lệnh đang lọc trên bảng Tồn. */
+/** Báo cáo chi phí các thành phẩm (thủ kho / kế toán) — gửi mã lệnh các thành phẩm có trong kỳ xuất. */
 export function getFinishedGoodsCostReportApi(orderCodes: string[]) {
   return apiFetch<{ items: FgCostReportItem[] }>(`${BASE}/cost-report`, {
     method: 'POST',
