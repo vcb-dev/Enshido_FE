@@ -96,41 +96,153 @@ const costing: OrderCosting = {
   warnings: [],
 }
 
+/** Dòng server gộp sẵn: mỗi vật tư một dòng. */
+const lines: NonNullable<FgCostReportItem['lines']> = [
+  {
+    kind: 'MATERIAL',
+    sku: 'BTPS925',
+    name: 'BTP S925',
+    unit: 'g',
+    issuedQty: '15',
+    extraQty: '0.5',
+    restockQty: '14.6',
+    qty: '15.5',
+    count: '1',
+    gram: '15.5',
+    recoveredGram: '0.4',
+    unitPrice: '0',
+    issuedAmount: '0',
+    recoveredAmount: '0',
+    amount: '0',
+    date: '2026-10-29',
+    source: 'BTP',
+    note: null,
+  },
+  {
+    kind: 'MATERIAL',
+    sku: 'D00010',
+    name: 'Đá CZ 2ly',
+    unit: 'viên',
+    issuedQty: '8',
+    extraQty: '0',
+    restockQty: null,
+    qty: '8',
+    count: '8',
+    gram: '0.16',
+    recoveredGram: null,
+    unitPrice: '2000',
+    issuedAmount: '16000',
+    recoveredAmount: null,
+    amount: '16000',
+    date: '2026-11-03',
+    source: 'Kho NVL chính',
+    note: null,
+  },
+  {
+    kind: 'RECOVERED',
+    sku: 'A00189',
+    name: 'Bạc thu hồi',
+    unit: 'g',
+    issuedQty: null,
+    extraQty: null,
+    restockQty: null,
+    qty: null,
+    count: null,
+    gram: null,
+    recoveredGram: '1.5',
+    unitPrice: '30000',
+    issuedAmount: null,
+    recoveredAmount: '45000',
+    amount: '-45000',
+    date: '2026-11-04',
+    source: 'Kho NVL chính',
+    note: null,
+  },
+  {
+    kind: 'LABOR',
+    sku: null,
+    name: 'Tiền công Nguội',
+    unit: null,
+    issuedQty: null,
+    extraQty: null,
+    restockQty: null,
+    qty: null,
+    count: null,
+    gram: null,
+    recoveredGram: null,
+    unitPrice: null,
+    issuedAmount: null,
+    recoveredAmount: null,
+    amount: '50000',
+    date: null,
+    source: 'Thợ Minh',
+    note: 'A001-1',
+  },
+]
+
 const report: FgCostReportItem[] = [
   {
     orderCode: 'A001',
-    order: { customerName: 'VCB', qty: 2, stoneWeight: '0.4' } as FgCostReportItem['order'],
+    order: { customerName: 'VCB', qty: 2, stoneWeight: '0.4', productCode: 'NH-12' } as FgCostReportItem['order'],
     costing,
+    lines,
   },
 ]
 
 const value = (cell: XlsxCell) => (cell != null && typeof cell === 'object' && 'value' in cell ? cell.value : cell)
 
 describe('fgCostLines', () => {
-  it('đủ khoản chi phí, thu hồi ghi số âm, tổng khớp giá vốn đơn', () => {
-    const lines = fgCostLines(costing)
+  it('lấy dòng server đã gộp (mỗi vật tư một dòng), số chuỗi đổi sang số', () => {
+    const result = fgCostLines(report[0])
 
-    expect(lines.map((line) => [line.kind, line.sku, line.name, line.qty, line.unit, line.amount])).toEqual([
-      ['MATERIAL', 'A00001', 'Bạc S925', 10.5, 'gram', 315000],
-      ['MATERIAL', 'D00010', 'Đá CZ 2ly', 8, 'viên', 16000],
-      ['RECOVERED', null, 'Bạc / BTP thu hồi', -1.5, 'g', -45000],
-      ['LABOR', null, 'Tiền công Nguội (lần 2)', null, null, 50000],
+    expect(result).toHaveLength(4)
+    expect(result[0]).toMatchObject({
+      sku: 'BTPS925',
+      issuedQty: 15,
+      extraQty: 0.5,
+      qty: 15.5,
+      recoveredGram: 0.4,
+      amount: 0,
+    })
+    expect(result[2]).toMatchObject({ kind: 'RECOVERED', recoveredGram: 1.5, recoveredAmount: 45000, amount: -45000 })
+  })
+
+  it('server cũ chưa có dòng gộp: gộp theo mã NVL, tiền công theo khâu, tổng khớp giá vốn', () => {
+    const result = fgCostLines({
+      costing: {
+        ...costing,
+        materials: [
+          ...costing.materials,
+          // Bạc xuất lần hai cho cùng đơn — gộp vào dòng A00001.
+          { ...costing.materials[0], id: 'm3', issuedAt: '2026-11-04', stockQty: '1.5', gramQty: '1.5', amount: '45000' },
+        ],
+        materialTotal: '376000',
+        total: '401000',
+      },
+    })
+
+    expect(result.map((line) => [line.kind, line.sku, line.name, line.qty, line.recoveredGram, line.amount])).toEqual([
+      ['MATERIAL', 'A00001', 'Bạc S925', 12, null, 360000],
+      ['MATERIAL', 'D00010', 'Đá CZ 2ly', 8, null, 16000],
+      ['RECOVERED', null, 'Bạc / BTP thu hồi', null, 1.5, -45000],
+      ['LABOR', null, 'Tiền công Nguội', null, null, 50000],
       ['OTHER', null, 'Vận chuyển', null, null, 20000],
     ])
-    expect(lines.reduce((sum, line) => sum + line.amount, 0)).toBe(Number(costing.total))
-    expect(lines[3].source).toBe('A001-1 – Thợ Minh')
+    expect(result.reduce((sum, line) => sum + line.amount, 0)).toBe(401000)
+    expect(result[0]).toMatchObject({ issuedQty: 12, extraQty: 0, unitPrice: 30000, date: '2026-11-04' })
+    expect(result[3].source).toBe('Thợ Minh')
     // Ngày ghi chi phí theo giờ Việt Nam (20h UTC = sáng hôm sau).
-    expect(lines[4].date).toBe('2026-11-07')
+    expect(result[4].date).toBe('2026-11-07')
   })
 
   it('không có thu hồi thì không thêm dòng thu hồi', () => {
-    const lines = fgCostLines({ ...costing, recovered: { grams: '0', amount: '0' } })
-    expect(lines.some((line) => line.kind === 'RECOVERED')).toBe(false)
+    const result = fgCostLines({ costing: { ...costing, recovered: { grams: '0', amount: '0' } } })
+    expect(result.some((line) => line.kind === 'RECOVERED')).toBe(false)
   })
 })
 
 describe('buildFgCostSheet', () => {
-  it('cột mặc định: mỗi khoản chi phí một dòng, thông tin thành phẩm lặp lại', () => {
+  it('cột mặc định: mỗi vật tư một dòng — SL xuất, xuất bổ sung, SL dùng, TL thu hồi; thông tin thành phẩm lặp lại', () => {
     const sheet = buildFgCostSheet({
       rows: [row({})],
       report,
@@ -140,17 +252,47 @@ describe('buildFgCostSheet', () => {
 
     expect(sheet.rows[0].map(value)).toEqual([
       'Mã thành phẩm',
+      'Mã sản phẩm',
       'Tên thành phẩm',
       'Loại chi phí',
       'Mã NVL',
       'Tên nguyên vật liệu / khoản chi phí',
-      'Số lượng',
       'ĐVT',
-      'Giá trị',
+      'SL xuất',
+      'SL xuất bổ sung',
+      'Số lượng dùng',
+      'TL thu hồi (g)',
+      'Giá trị (xuất − thu hồi)',
     ])
-    expect(sheet.rows).toHaveLength(1 + 5)
-    expect(sheet.rows[1].map(value)).toEqual(['SZR39', 'Nhẫn đá', 'NVL', 'A00001', 'Bạc S925', 10.5, 'gram', 315000])
-    expect(sheet.rows[3].map(value)).toEqual(['SZR39', 'Nhẫn đá', 'Thu hồi', null, 'Bạc / BTP thu hồi', -1.5, 'g', -45000])
+    expect(sheet.rows).toHaveLength(1 + 4)
+    expect(sheet.rows[1].map(value)).toEqual([
+      'SZR39',
+      'NH-12',
+      'Nhẫn đá',
+      'NVL',
+      'BTPS925',
+      'BTP S925',
+      'g',
+      15,
+      0.5,
+      15.5,
+      0.4,
+      0,
+    ])
+    expect(sheet.rows[3].map(value)).toEqual([
+      'SZR39',
+      'NH-12',
+      'Nhẫn đá',
+      'Thu hồi',
+      'A00189',
+      'Bạc thu hồi',
+      'g',
+      null,
+      null,
+      null,
+      1.5,
+      -45000,
+    ])
   })
 
   it('lọc theo khoản chi phí, thành phẩm thiếu báo cáo vẫn ra một dòng', () => {
@@ -162,7 +304,7 @@ describe('buildFgCostSheet', () => {
     })
 
     expect(sheet.rows.slice(1).map((cells) => cells.map(value))).toEqual([
-      ['SZR39', 'A00001', 315000],
+      ['SZR39', 'BTPS925', 0],
       ['SZR39', 'D00010', 16000],
       ['SZ500', null, null],
     ])

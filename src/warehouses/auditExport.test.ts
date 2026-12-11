@@ -11,6 +11,7 @@ import {
   defaultAuditKeys,
   finishedGoodsAuditSheet,
   repairInPeriod,
+  restorePickedKeys,
   stockAuditColumns,
   stockAuditSheet,
 } from './auditExport'
@@ -128,12 +129,14 @@ describe('chọn cột xuất', () => {
     const columns = auditColumnsFor('thanh-pham', period)
     const keys = defaultAuditKeys(columns)
     expect(keys).toContain('unitCost')
+    expect(keys).toContain('productCode')
     expect(keys).not.toContain('customer')
 
     const row = {
       id: 'f',
       orderCode: 'A001',
       sxCode: 'SZR39',
+      productCode: 'NH-12',
       description: 'Nhẫn',
       customerSource: 'VCB',
       receivedAt: '2026-11-05T18:00:00.000Z',
@@ -152,11 +155,23 @@ describe('chọn cột xuất', () => {
       title: 'KIỂM KÊ',
       period,
       items: [row],
-      picked: ['sxCode', 'customer', 'receivedAt', 'inQty', 'closingQty'],
+      picked: ['sxCode', 'productCode', 'customer', 'receivedAt', 'inQty', 'closingQty'],
     })
-    expect(sheet.rows[5].map(value)).toEqual(['SZR39', 'VCB', '06/11/2026', 2, 2])
+    expect(sheet.rows[3][1]).toEqual(expect.objectContaining({ value: 'Mã sản phẩm' }))
+    expect(sheet.rows[5].map(value)).toEqual(['SZR39', 'NH-12', 'VCB', '06/11/2026', 2, 2])
     // Dòng tổng: nhãn ở cột đầu, cộng các cột số.
-    expect(sheet.rows[6].map(value)).toEqual(['Tổng', null, null, 2, 2])
+    expect(sheet.rows[6].map(value)).toEqual(['Tổng', null, null, null, 2, 2])
+  })
+
+  it('lựa chọn đã lưu: giữ cột đã tick, cột mới thêm sau lần lưu (mặc định bật) tự tick', () => {
+    const columns = auditColumnsFor('thanh-pham', period)
+    // Lưu trước khi nhớ danh sách cột đã thấy: Mã sản phẩm là cột mới.
+    expect(restorePickedKeys(columns, ['sxCode', 'customer'], undefined)).toEqual(['sxCode', 'productCode', 'customer'])
+    // Đã thấy Mã sản phẩm lúc lưu mà bỏ tick thì giữ nguyên lựa chọn.
+    const seen = columns.map((column) => column.key)
+    expect(restorePickedKeys(columns, ['sxCode', 'customer'], seen)).toEqual(['sxCode', 'customer'])
+    // Chưa lưu gì / cột đã lưu không còn: về mặc định.
+    expect(restorePickedKeys(columns, ['khongCo'], seen)).toEqual(defaultAuditKeys(columns))
   })
 })
 
