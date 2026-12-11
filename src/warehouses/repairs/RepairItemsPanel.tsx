@@ -28,9 +28,11 @@ import {
   type Column,
 } from '../../components/ui'
 import { paginate, useTableParams } from '../../hooks/useTableParams'
+import { useWarehousePeriod } from '../warehousePeriod'
 import { RepairBulkReturnDialog } from './RepairBulkReturnDialog'
 import { RepairConfirmDialog, type RepairConfirmMode } from './RepairConfirmDialog'
 import { RepairItemDialog } from './RepairItemDialog'
+import { repairInPeriod } from './repairPeriod'
 
 const numCell = { fontVariantNumeric: 'tabular-nums' as const, whiteSpace: 'nowrap' as const }
 
@@ -64,6 +66,10 @@ function fullDate(value: string | null) {
 export function RepairItemsPanel() {
   const { user } = useAuth()
   const customer = isCustomerOnly(user)
+  // Thủ kho xem theo kỳ chọn trên đầu trang kho (hàng có mặt trong kho lúc nào đó trong kỳ, như file
+  // Excel kiểm kê); khách không có thanh chọn kỳ nên luôn thấy hết hàng của mình.
+  const period = useWarehousePeriod()
+  const byPeriod = !customer
   const customerSource: RepairSource | null = customer
     ? can(user, Permission.CUSTOMER_VPC)
       ? 'VPC'
@@ -105,6 +111,7 @@ export function RepairItemsPanel() {
   const rows = useMemo(() => {
     const needle = params.search.trim().toLowerCase()
     return all.filter((row) => {
+      if (byPeriod && !repairInPeriod(row, period)) return false
       if (params.stage && row.stage !== params.stage) return false
       if (params.source && row.source !== params.source) return false
       if (params.status && row.status !== params.status) return false
@@ -125,7 +132,7 @@ export function RepairItemsPanel() {
         .filter(Boolean)
         .some((text) => String(text).toLowerCase().includes(needle))
     })
-  }, [all, params])
+  }, [all, byPeriod, params, period])
   const pageRows = paginate(rows, params.page, params.pageSize)
   // Chọn được: thủ kho, mã chưa trả đủ. Lọc lại theo dữ liệu mới — dòng vừa trả / bị xoá tự rơi ra.
   const canPick = (row: RepairItem) => !customer && row.status !== 'RETURNED'
@@ -322,7 +329,7 @@ export function RepairItemsPanel() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, flex: { md: 1 }, minHeight: { md: 0 } }}>
       <PanelSummaryCard
-        title={filtering ? 'Hàng sửa chữa (theo bộ lọc)' : 'Hàng sửa chữa'}
+        title={filtering ? 'Hàng sửa chữa (theo bộ lọc)' : byPeriod ? 'Hàng sửa chữa trong kỳ' : 'Hàng sửa chữa'}
         stats={[
           { label: 'Số dòng', value: String(rows.length), tone: 'neutral' },
           { label: 'Số lượng gửi', value: String(sum((row) => row.qty)), tone: 'in' },
@@ -353,9 +360,11 @@ export function RepairItemsPanel() {
         emptyText={
           filtering
             ? 'Không có hàng sửa chữa khớp bộ lọc.'
-            : customer
-              ? 'Chưa gửi hàng sửa chữa nào. Bấm Gửi hàng sửa chữa.'
-              : 'Chưa có hàng sửa chữa — khách gửi lên bằng tài khoản khách.'
+            : byPeriod && all.length
+              ? 'Không có hàng sửa chữa nào trong kỳ này — đổi kỳ ở góc trên trang.'
+              : customer
+                ? 'Chưa gửi hàng sửa chữa nào. Bấm Gửi hàng sửa chữa.'
+                : 'Chưa có hàng sửa chữa — khách gửi lên bằng tài khoản khách.'
         }
         variant="grid"
         minWidth={customer ? 2150 : 3020}
