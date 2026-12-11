@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
+  Box,
   Button,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
@@ -11,6 +13,7 @@ import {
   Typography,
 } from '@mui/material'
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { toast } from 'sonner'
 import { useAuth } from '../auth/AuthContext'
 import { can, Permission, type PermissionUser } from '../auth/permissions'
@@ -40,11 +43,15 @@ import {
   type WarehousePeriod,
 } from './warehousePeriod'
 import {
+  activeAuditColumns,
+  auditColumnsFor,
+  defaultAuditKeys,
   finishedGoodsAuditSheet,
   formatDay,
   repairAuditSheet,
   stockAuditSheet,
   toolAuditSheet,
+  type AnyAuditColumn,
 } from './auditExport'
 
 type Preset = 'thisWeek' | 'lastWeek' | 'thisMonth' | 'lastMonth' | 'custom'
@@ -70,21 +77,47 @@ export function canExportAudit(user: PermissionUser | null | undefined) {
   return can(user, Permission.WAREHOUSE_KEEPER) && visibleWarehouses(user).length > 0
 }
 
-async function buildSheet(warehouse: WarehouseDef, period: WarehousePeriod, today: string): Promise<XlsxSheet> {
+async function buildSheet(
+  warehouse: WarehouseDef,
+  period: WarehousePeriod,
+  today: string,
+  picked: readonly string[],
+): Promise<XlsxSheet> {
   const title = `KIỂM KÊ ${warehouse.name.toUpperCase()}`
   const name = warehouse.shortName.replace(/^Kho /, '')
   if (warehouse.code === THANH_PHAM_WAREHOUSE) {
     const data = await getFinishedGoodsStockApi('', period)
-    return finishedGoodsAuditSheet({ name, title, period, items: data.items })
+    return finishedGoodsAuditSheet({ name, title, period, items: data.items, picked })
   }
   if (warehouse.code === TOOL_WAREHOUSE) {
-    return toolAuditSheet({ name, title, today, items: await getToolAssetsApi() })
+    return toolAuditSheet({ name, title, today, items: await getToolAssetsApi(), picked })
   }
   if (warehouse.code === REPAIR_WAREHOUSE) {
-    return repairAuditSheet({ name, title, period, items: await getRepairItemsApi() })
+    return repairAuditSheet({ name, title, period, items: await getRepairItemsApi(), picked })
   }
   const data = await getWarehouseStockApi(warehouse.code, { period })
-  return stockAuditSheet({ name, title, period, profile: stockProfile(warehouse.code), items: data.items })
+  return stockAuditSheet({ name, title, period, profile: stockProfile(warehouse.code), items: data.items, picked })
+}
+
+const COLUMNS_STORAGE_KEY = 'enshido.audit-export-columns'
+
+type PickedColumns = Partial<Record<WarehouseCode, string[]>>
+
+/** Cột đã tick lần xuất trước, theo từng kho; bỏ khoá cột không còn trong danh mục. */
+function loadPickedColumns(warehouses: WarehouseDef[], period: WarehousePeriod): PickedColumns {
+  let saved: PickedColumns = {}
+  try {
+    saved = (JSON.parse(localStorage.getItem(COLUMNS_STORAGE_KEY) ?? '{}') as PickedColumns) ?? {}
+  } catch {
+    saved = {}
+  }
+  const result: PickedColumns = {}
+  for (const warehouse of warehouses) {
+    const columns = auditColumnsFor(warehouse.code, period)
+    const keys = (saved[warehouse.code] ?? []).filter((key) => columns.some((column) => column.key === key))
+    result[warehouse.code] = keys.length ? keys : defaultAuditKeys(columns)
+  }
+  return result
 }
 
 export function AuditExportButton() {
@@ -114,6 +147,12 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
   const [period, setPeriod] = useState<WarehousePeriod>(() => presetPeriod('thisMonth'))
   const [selected, setSelected] = useState<Set<WarehouseCode>>(() => new Set(warehouses.map((w) => w.code)))
   const [busy, setBusy] = useState(false)
+  // Danh mục cột không phụ thuộc kỳ nên đọc một lần lúc mở hộp thoại.
+  const [picked, setPicked] = useState<PickedColumns>(() => loadPickedColumns(warehouses, period))
+  const [expanded, setExpanded] = useState<WarehouseCode | null>(null)
+  const pickedOf = (code: WarehouseCode) => picked[code] ?? []
+  const columnsOf = (code: WarehouseCode) => auditColumnsFor(code, period)
+  const activeCount = (code: WarehouseCode) => activeAuditColumns(columnsOf(code), pickedOf(code)).length
 
   const choosePreset = (next: Preset | null) => {
     if (!next) return
@@ -129,7 +168,8 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
       return next
     })
 
-  const valid = isValidPeriod(period) && selected.size > 0
+  const noColumns = warehouses.filter((w) => selected.has(w.code) && activeCount(w.code) === 0)
+  const valid = isValidPeriod(period) && selected.size > 0 && noColumns.length === 0
 
   const exportFile = async () => {
     if (!valid) return
@@ -138,8 +178,9 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
       const today = vnToday()
       // Giữ thứ tự kho như danh sách Kho.
       const chosen = warehouses.filter((w) => selected.has(w.code))
-      const sheets = await Promise.all(chosen.map((w) => buildSheet(w, period, today)))
+      const sheets = await Promise.all(chosen.map((w) => buildSheet(w, period, today, pickedOf(w.code))))
       downloadXlsx(`kiem-ke-kho-${period.from}_${period.to}`, sheets)
+      localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(picked))
       toast.success(`Đã xuất file kiểm kê ${sheets.length} kho`)
       onClose()
     } catch (error) {
@@ -150,7 +191,7 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
+    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="md">
       <DialogTitle>Xuất Excel kiểm kê kho</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
@@ -203,16 +244,50 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
           </Stack>
 
           <Stack spacing={0.5}>
-            <Typography variant="subtitle2">Kho (mỗi kho một sheet)</Typography>
-            {warehouses.map((warehouse) => (
-              <CheckboxInput
-                key={warehouse.code}
-                label={warehouse.shortName}
-                checked={selected.has(warehouse.code)}
-                onChange={(checked) => toggle(warehouse.code, checked)}
-                disabled={busy}
-              />
-            ))}
+            <Typography variant="subtitle2">Kho (mỗi kho một sheet) và cột xuất</Typography>
+            {warehouses.map((warehouse) => {
+              const columns = columnsOf(warehouse.code)
+              const open = expanded === warehouse.code
+              const count = activeCount(warehouse.code)
+              return (
+                <Box key={warehouse.code}>
+                  <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                    <CheckboxInput
+                      label={warehouse.shortName}
+                      checked={selected.has(warehouse.code)}
+                      onChange={(checked) => toggle(warehouse.code, checked)}
+                      disabled={busy}
+                    />
+                    <Button
+                      size="small"
+                      color={count === 0 && selected.has(warehouse.code) ? 'error' : 'primary'}
+                      endIcon={
+                        <ExpandMoreIcon sx={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />
+                      }
+                      onClick={() => setExpanded(open ? null : warehouse.code)}
+                      disabled={busy || !selected.has(warehouse.code)}
+                      aria-expanded={open}
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      Chọn cột ({count}/{columns.length})
+                    </Button>
+                  </Stack>
+                  <Collapse in={open && selected.has(warehouse.code)} unmountOnExit>
+                    <AuditColumnPicker
+                      columns={columns}
+                      picked={pickedOf(warehouse.code)}
+                      disabled={busy}
+                      onChange={(keys) => setPicked((current) => ({ ...current, [warehouse.code]: keys }))}
+                    />
+                  </Collapse>
+                </Box>
+              )
+            })}
+            {noColumns.length ? (
+              <Typography variant="body2" color="error">
+                {noColumns.map((w) => w.shortName).join(', ')} chưa có cột nào để xuất.
+              </Typography>
+            ) : null}
           </Stack>
 
           <Typography variant="body2" color="text.secondary">
@@ -231,5 +306,109 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
         </Button>
       </DialogActions>
     </Dialog>
+  )
+}
+
+/**
+ * Ô tick cột của một kho: cột có sẵn, trường thêm, rồi từng nhóm số (Tồn đầu kỳ: SL / TL / Thành
+ * tiền…). Chênh lệch là công thức nên chỉ tick được khi có cột Thực tế và Tồn cuối kỳ tương ứng.
+ */
+function AuditColumnPicker({
+  columns,
+  picked,
+  disabled,
+  onChange,
+}: {
+  columns: AnyAuditColumn[]
+  picked: string[]
+  disabled: boolean
+  onChange: (keys: string[]) => void
+}) {
+  const has = new Set(picked)
+  const set = (keys: string[], checked: boolean) => {
+    const next = new Set(picked)
+    for (const key of keys) {
+      if (checked) next.add(key)
+      else next.delete(key)
+    }
+    // Giữ thứ tự danh mục.
+    onChange(columns.map((column) => column.key).filter((key) => next.has(key)))
+  }
+  const missing = (column: AnyAuditColumn) => (column.requires ?? []).some((key) => !has.has(key))
+  const labelOf = (key: string) => {
+    const column = columns.find((item) => item.key === key)
+    if (!column) return key
+    return column.group ? `${column.group} – ${column.label}` : column.label
+  }
+  const box = (column: AnyAuditColumn, label = column.label) => {
+    const blocked = missing(column)
+    return (
+      <CheckboxInput
+        key={column.key}
+        label={<Typography variant="body2">{label}</Typography>}
+        checked={has.has(column.key) && !blocked}
+        onChange={(checked) => set([column.key], checked)}
+        disabled={disabled || blocked}
+        title={blocked ? `Cần tick ${(column.requires ?? []).map(labelOf).join(' và ')}` : undefined}
+      />
+    )
+  }
+  const plain = columns.filter((column) => !column.group)
+  const base = plain.filter((column) => column.defaultOn !== false)
+  const extras = plain.filter((column) => column.defaultOn === false)
+  const groups = Array.from(new Set(columns.flatMap((column) => (column.group ? [column.group] : []))))
+  const grid = {
+    display: 'grid',
+    gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)', md: 'repeat(4, 1fr)' },
+    columnGap: 1,
+  }
+
+  return (
+    <Stack spacing={1} sx={{ ml: { xs: 0, sm: 3.5 }, mt: 0.5, mb: 1.5, p: 1.5, borderRadius: 1, bgcolor: 'action.hover' }}>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', columnGap: 1, '& .MuiButton-root': { whiteSpace: 'nowrap' } }}>
+        <Button size="small" onClick={() => set(columns.map((column) => column.key), true)} disabled={disabled}>
+          Chọn tất cả
+        </Button>
+        <Button size="small" onClick={() => onChange(defaultAuditKeys(columns))} disabled={disabled}>
+          Về mặc định
+        </Button>
+        <Button size="small" onClick={() => onChange([])} disabled={disabled}>
+          Bỏ hết
+        </Button>
+      </Stack>
+      <Typography variant="caption" color="text.secondary">
+        Cột có sẵn
+      </Typography>
+      <Box sx={grid}>{base.map((column) => box(column))}</Box>
+      {extras.length ? (
+        <>
+          <Typography variant="caption" color="text.secondary">
+            Trường thêm
+          </Typography>
+          <Box sx={grid}>{extras.map((column) => box(column))}</Box>
+        </>
+      ) : null}
+      {groups.length ? (
+        <>
+          <Typography variant="caption" color="text.secondary">
+            Số liệu
+          </Typography>
+          {groups.map((group) => (
+            <Stack
+              key={group}
+              direction={{ xs: 'column', sm: 'row' }}
+              sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, columnGap: 2 }}
+            >
+              <Typography variant="body2" sx={{ width: { sm: 140 }, flexShrink: 0, fontWeight: 600 }}>
+                {group}
+              </Typography>
+              <Stack direction="row" sx={{ flexWrap: 'wrap', columnGap: 2 }}>
+                {columns.filter((column) => column.group === group).map((column) => box(column))}
+              </Stack>
+            </Stack>
+          ))}
+        </>
+      ) : null}
+    </Stack>
   )
 }
