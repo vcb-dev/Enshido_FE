@@ -469,6 +469,8 @@ export type ProductionOrderDetail = Omit<
   stoneSkipped: boolean
   stoneSkippedAt: string | null
   stoneSkippedByName: string | null
+  /** Thủ kho đánh dấu vào đá trên sáp: đơn bạc không nhập S925 — thừa + hàng lỗi vào Bạc thu hồi A00189. */
+  stoneOnWax: boolean
   /** Khâu phiếu mẹ đã "Chuyển khâu" bỏ qua (đơn chưa chia phiếu con). */
   skippedStages: StageCode[]
   /** Nhập kho thành phẩm không qua Xi — trạng thái U hiện "Chờ nhập kho TP". */
@@ -1305,6 +1307,14 @@ export type SkipStagesPayload = {
   filingWeight?: string
   /** TL bạc hao hụt ở Nguội (g). Phôi xuất kho BTP = TL sau Nguội + hao hụt. */
   filingLossWeight?: string
+}
+
+/** Thủ kho đánh dấu / bỏ đánh dấu đơn vào đá trên sáp. */
+export function setStoneOnWaxApi(code: string, value: boolean) {
+  return orderFetch(orderPath(code, '/stone-on-wax'), {
+    method: 'POST',
+    body: JSON.stringify({ value }),
+  })
 }
 
 export function skipOrderStagesApi(code: string, payload: SkipStagesPayload) {

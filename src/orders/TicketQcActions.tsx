@@ -78,7 +78,8 @@ export function TicketQcActions({ order, ticketNo = null, busy = false }: {
         </Stack>
       ) : null}
       <KeeperConfirmDialog entry={target} ticketCode={ticketCode} skipsStone={skipsStone(order)}
-        metalType={order.metalType} stone3dWeight={order.stoneWeight} orderQty={order.qty} saving={confirm.isPending}
+        metalType={order.metalType} stoneOnWax={order.stoneOnWax} stone3dWeight={order.stoneWeight}
+        orderQty={order.qty} saving={confirm.isPending}
         onClose={() => setTarget(null)}
         onConfirm={(entry) => confirm.mutate(entry, {
           onSuccess: () => {

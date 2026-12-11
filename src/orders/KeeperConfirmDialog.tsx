@@ -40,6 +40,7 @@ export function KeeperConfirmDialog({
   ticketCode,
   skipsStone = false,
   metalType,
+  stoneOnWax = false,
   stone3dWeight = null,
   orderQty,
   saving,
@@ -52,6 +53,8 @@ export function KeeperConfirmDialog({
   skipsStone?: boolean
   /** Kim loại của đơn — đơn vàng nhập thu hồi vào mã vàng đúng tuổi. */
   metalType: OrderMetalType | null | undefined
+  /** Đơn vào đá trên sáp: hàng lỗi + bạc thừa của đơn bạc vào Bạc thu hồi A00189. */
+  stoneOnWax?: boolean
   /** Tổng TL đá 3D của đơn (g) — chỉ để cảnh báo lệch; mốc hao Vào đá lấy đá thực tế. */
   stone3dWeight?: string | null
   /** SL đơn — chia TL đá 3D theo SL giao của khâu. */
@@ -65,7 +68,10 @@ export function KeeperConfirmDialog({
   // Vàng / đồng: mọi phần thu hồi vào một mã theo kim loại của đơn.
   const gold = singleRecoveryMetal(metal)
   const word = metalWord(metal)
-  const recoveredWarehouse = `Kho NVL (${recoveredMaterialName(metal)})`
+  const silverScrapWarehouse = 'Kho NVL (Bạc thu hồi A00189)'
+  // Đơn bạc vào đá trên sáp: hàng lỗi + S925 thừa không nhập lại S925 (khớp `stockRecovered` BE).
+  const recoveredWarehouse =
+    !gold && stoneOnWax ? silverScrapWarehouse : `Kho NVL (${recoveredMaterialName(metal)})`
   const stage = entry?.stage
   const stoneStage = stage === 'STONE_SETTING'
   const goodQty = entry?.returnedQty ?? 0
@@ -104,7 +110,7 @@ export function KeeperConfirmDialog({
           label: gold ? `Nguyên liệu ${word} thừa (ô bạc thu hồi)` : 'Bạc thu hồi thừa',
           qty: '—',
           weight: formatQty(entry.scrapRecoveredWeight ?? '0'),
-          warehouse: gold ? recoveredWarehouse : 'Kho NVL (Bạc thu hồi A00189)',
+          warehouse: gold ? recoveredWarehouse : silverScrapWarehouse,
           show: Number(entry.scrapRecoveredWeight ?? 0) > 0,
         },
       ]
