@@ -1,6 +1,6 @@
 import { apiFetch } from './auth'
 import type { AvailabilityCode, StockTotals } from './inventory'
-import type { ProductionRequestType, StageCode } from './productionOrders'
+import type { OrderCosting, ProductionRequestType, StageCode } from './productionOrders'
 
 export type FinishedGoodsReceiptRow = {
   id: string
@@ -252,6 +252,51 @@ export function getFinishedGoodsStockApi(search = '', period?: { from: string; t
   }
   const query = params.toString() ? `?${params.toString()}` : ''
   return apiFetch<{ totals: StockTotals; items: FinishedGoodsStockRow[] }>(`${BASE}/stock${query}`)
+}
+
+/** Thông tin đơn hàng kèm báo cáo chi phí — các trường bảng Tồn không có sẵn. */
+export type FgCostReportOrder = {
+  intakeCode: string | null
+  sxCode: string | null
+  model3dCode: string | null
+  description: string
+  productName: string | null
+  requestType: ProductionRequestType
+  customerName: string | null
+  customerCode: string | null
+  closedBy: string
+  metalTypeName: string | null
+  mainMaterial: string | null
+  platingColor: string | null
+  stoneColor: string | null
+  size: string | null
+  sizeLabel: string | null
+  qty: number
+  qtyUnit: string | null
+  stoneCount: number | null
+  /** TL đá cả đơn (g) — hiện / xuất theo ct. */
+  stoneWeight: string | null
+  laserEngraving: string | null
+  otherRequirements: string | null
+  note: string | null
+  receivedDate: string | null
+  dueDate: string | null
+  cutAt: string | null
+}
+
+export type FgCostReportItem = {
+  orderCode: string
+  order: FgCostReportOrder
+  /** Cùng bảng giá vốn với màn chi phí của đơn — số dùng tính Giá trị trên Tồn. */
+  costing: OrderCosting
+}
+
+/** Báo cáo chi phí các thành phẩm (thủ kho / kế toán) — gửi mã lệnh đang lọc trên bảng Tồn. */
+export function getFinishedGoodsCostReportApi(orderCodes: string[]) {
+  return apiFetch<{ items: FgCostReportItem[] }>(`${BASE}/cost-report`, {
+    method: 'POST',
+    body: JSON.stringify({ orderCodes }),
+  })
 }
 
 export function listFinishedGoodsReceiptsApi(search = '') {
