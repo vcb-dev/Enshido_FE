@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Box, Button, Checkbox, Chip, Link, Paper, Stack, Typography } from '@mui/material'
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom'
@@ -48,11 +48,14 @@ import { ShipmentFormDialog } from '../finishedGoods/ShipmentFormDialog'
 import { ReceiveFormDialog } from '../finishedGoods/ReceiveFormDialog'
 import { ReceiveStockDialog } from '../finishedGoods/ReceiveStockDialog'
 import { FinishedGoodsStockDialog } from '../finishedGoods/StockFormDialog'
+import { FgCostExportButton } from '../finishedGoods/CostExportDialog'
 import { StockFigureGrid } from '../warehouses/StockFigureGrid'
 import { ImageLightbox, ZoomThumb, type LightboxImage } from '../components/ImageLightbox'
 import { THANH_PHAM_WAREHOUSE, stockProfile, warehouseByCode, type WarehouseSectionCode } from '../warehouses/catalog'
 import { fgWeightNote, fgWeightOf } from '../finishedGoods/fgWeight'
 import { headerTotal, uniqueFilterOptions } from '../warehouses/stockFilters'
+import { inPeriod, useWarehousePeriod, vnDayOf } from '../warehouses/warehousePeriod'
+import { fgReceiptInPeriod, fgStockInPeriod, fgStockPeriodKey, withFgPeriodFigures } from '../finishedGoods/fgPeriod'
 
 type TabCode = 'stock' | 'inbound' | 'outbound'
 
@@ -150,6 +153,7 @@ function FinishedGoodsStockTable() {
   const navigate = useNavigate()
   const profile = stockProfile(THANH_PHAM_WAREHOUSE)
   const dialog = useCrudDialog<FinishedGoodsStockRow>()
+  const { openEdit: openEditRow, openView: openViewRow } = dialog
   /** Ảnh thành phẩm đang xem lớn (bấm ô Ảnh trên bảng Tồn). */
   const [viewingImages, setViewingImages] = useState<{ images: LightboxImage[]; index: number } | null>(null)
   const openImages = (row: FinishedGoodsStockRow) => {
@@ -166,14 +170,31 @@ function FinishedGoodsStockTable() {
   const { user } = useAuth()
   const canEdit = can(user, Permission.WAREHOUSE_KEEPER)
 
+  // Tồn xem theo kỳ chọn trên đầu trang kho — kỳ dùng chung với các kho NVL / BTP / tiêu hao.
+  const period = useWarehousePeriod()
   const stock = useQuery({
-    queryKey: ['finished-goods-stock'],
-    queryFn: () => getFinishedGoodsStockApi(),
+    queryKey: fgStockPeriodKey(period),
+    queryFn: () => getFinishedGoodsStockApi('', period),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   })
 
-  const items = useMemo(() => stock.data?.items ?? [], [stock.data?.items])
+  // Dòng gốc giữ số tích luỹ cho hộp thoại xem / sửa; bảng hiện số theo kỳ và bỏ đơn không phát sinh
+  // trong kỳ. Trạng thái kho / thành phẩm và SL còn để xuất vẫn là số hiện tại.
+  const rawItems = useMemo(() => stock.data?.items ?? [], [stock.data?.items])
+  const rawById = useMemo(() => new Map(rawItems.map((row) => [row.id, row])), [rawItems])
+  const items = useMemo(
+    () => rawItems.filter((row) => fgStockInPeriod(row, period)).map(withFgPeriodFigures),
+    [rawItems, period],
+  )
+  const openView = useCallback(
+    (row: FinishedGoodsStockRow) => openViewRow(rawById.get(row.id) ?? row),
+    [openViewRow, rawById],
+  )
+  const openEdit = useCallback(
+    (row: FinishedGoodsStockRow) => openEditRow(rawById.get(row.id) ?? row),
+    [openEditRow, rawById],
+  )
   const statusCounts = useMemo(() => {
     const counts = { IN_STOCK: 0, LOW: 0, OUT_OF_STOCK: 0 }
     for (const row of items) counts[row.availability] += 1
@@ -235,7 +256,8 @@ function FinishedGoodsStockTable() {
   const filtered = Boolean(
     params.search.trim() || params.status !== 'ALL' || params.flowStatus !== 'ALL' || params.intakeCode,
   )
-  const totals = filtered ? sumStockTotals(visible) : stock.data?.totals
+  // BE trả tổng tích luỹ mọi thời gian — xem theo kỳ thì cộng lại từ các dòng đang hiện.
+  const totals = sumStockTotals(visible)
   const pageCount = Math.max(1, Math.ceil(visible.length / params.pageSize))
   const page = Math.min(params.page, pageCount)
   const indexOffset = (page - 1) * params.pageSize
@@ -311,14 +333,14 @@ function FinishedGoodsStockTable() {
           },
         },
         {
-          onView: dialog.openView,
-          onEdit: canEdit ? dialog.openEdit : undefined,
+          onView: openView,
+          onEdit: canEdit ? openEdit : undefined,
           onViewImages: openImages,
         },
       ),
     // openImages chỉ gọi setState — không cần đưa vào deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canEdit, dialog.openEdit, dialog.openView, flowFilterOptions, intakeCodeOptions, params.flowStatus, params.intakeCode, params.search, params.status, statusFilterOptions, table, totals],
+    [canEdit, openEdit, openView, flowFilterOptions, intakeCodeOptions, params.flowStatus, params.intakeCode, params.search, params.status, statusFilterOptions, table, totals],
   )
 
   const save = useMutation({
@@ -357,7 +379,13 @@ function FinishedGoodsStockTable() {
         isRowSelected={(row) => picked.includes(row.orderCode)}
         loading={stock.isLoading}
         errorText={stock.error instanceof Error ? stock.error.message : undefined}
-        emptyText={filtered ? profile.emptyFiltered : profile.emptyText}
+        emptyText={
+          filtered
+            ? profile.emptyFiltered
+            : rawItems.length
+              ? 'Không có thành phẩm phát sinh hoặc còn tồn trong kỳ này — đổi kỳ ở góc trên trang.'
+              : profile.emptyText
+        }
         variant="grid"
         minWidth={2700}
         cardBreakpoint="md"
@@ -374,8 +402,8 @@ function FinishedGoodsStockTable() {
           <StockCard
             row={row}
             index={indexOffset + index + 1}
-            onView={() => dialog.openView(row)}
-            onEdit={canEdit ? () => dialog.openEdit(row) : undefined}
+            onView={() => openView(row)}
+            onEdit={canEdit ? () => openEdit(row) : undefined}
             picked={canEdit && canShipRow(row) ? picked.includes(row.orderCode) : undefined}
             onTogglePick={() => toggle(row.orderCode)}
           />
@@ -388,6 +416,7 @@ function FinishedGoodsStockTable() {
               </Button>
             ) : null}
             <Box sx={{ flex: 1, minWidth: 8 }} />
+            <FgCostExportButton rows={visible} period={period} />
             {canEdit && picked.length ? (
               <>
                 <Button size="small" onClick={() => setSelected([])}>
@@ -441,6 +470,8 @@ function FinishedGoodsInboundTable() {
   })
 
   const items = useMemo(() => receipts.data?.items ?? [], [receipts.data?.items])
+  // Dòng nhập theo kỳ chọn trên đầu trang kho; dòng còn chờ nhập hiện tới khi thủ kho nhận.
+  const period = useWarehousePeriod()
   const enteredByOptions = useMemo(
     () => uniqueFilterOptions(items.map((row) => row.receivedByName)),
     [items],
@@ -449,6 +480,7 @@ function FinishedGoodsInboundTable() {
   const rows = useMemo(() => {
     const nameQuery = params.search.trim().toLocaleLowerCase('vi')
     return items.filter((row) => {
+      if (!fgReceiptInPeriod(row, period)) return false
       if (
         nameQuery &&
         !row.description.toLocaleLowerCase('vi').includes(nameQuery) &&
@@ -459,7 +491,7 @@ function FinishedGoodsInboundTable() {
       if (params.enteredBy && row.receivedByName !== params.enteredBy) return false
       return true
     })
-  }, [items, params.enteredBy, params.search])
+  }, [items, params.enteredBy, params.search, period])
 
   const filtering = Boolean(params.search.trim() || params.enteredBy)
   const totals = sumMoveTotals(rows)
@@ -541,7 +573,13 @@ function FinishedGoodsInboundTable() {
         rowKey={(row) => row.id}
         loading={receipts.isLoading}
         errorText={receipts.error instanceof Error ? receipts.error.message : undefined}
-        emptyText={filtering ? 'Không có dòng nhập khớp bộ lọc.' : 'Chưa có dòng nhập kho.'}
+        emptyText={
+          filtering
+            ? 'Không có dòng nhập khớp bộ lọc.'
+            : items.length
+              ? 'Không có dòng nhập trong kỳ này — đổi kỳ ở góc trên trang.'
+              : 'Chưa có dòng nhập kho.'
+        }
         variant="grid"
         minWidth={1580}
         showIndex
@@ -649,10 +687,13 @@ function FinishedGoodsOutboundTable() {
     [moves],
   )
   const intakeCodeOptions = useMemo(() => uniqueFilterOptions(moves.map((row) => row.intakeCode)), [moves])
+  // Dòng xuất theo ngày trên phiếu xuất, trong kỳ chọn trên đầu trang kho.
+  const period = useWarehousePeriod()
 
   const rows = useMemo(() => {
     const nameQuery = params.search.trim().toLocaleLowerCase('vi')
     return moves.filter((row) => {
+      if (!inPeriod(vnDayOf(row.shippedAt), period)) return false
       if (
         nameQuery &&
         ![row.name, row.sku, row.intakeCode ?? '', row.shipmentCode, row.receivedBy].some((field) =>
@@ -666,7 +707,7 @@ function FinishedGoodsOutboundTable() {
       if (params.intakeCode && row.intakeCode !== params.intakeCode) return false
       return true
     })
-  }, [moves, params.intakeCode, params.issuedBy, params.receivedBy, params.search])
+  }, [moves, params.intakeCode, params.issuedBy, params.receivedBy, params.search, period])
 
   const filtering = Boolean(params.search.trim() || params.issuedBy || params.receivedBy || params.intakeCode)
   const totals = sumMoveTotals(rows)
@@ -743,7 +784,13 @@ function FinishedGoodsOutboundTable() {
         rowKey={(row) => row.id}
         loading={shipments.isLoading}
         errorText={shipments.error instanceof Error ? shipments.error.message : undefined}
-        emptyText={filtering ? 'Không có dòng xuất khớp bộ lọc.' : 'Chưa có dòng xuất kho.'}
+        emptyText={
+          filtering
+            ? 'Không có dòng xuất khớp bộ lọc.'
+            : moves.length
+              ? 'Không có dòng xuất trong kỳ này — đổi kỳ ở góc trên trang.'
+              : 'Chưa có dòng xuất kho.'
+        }
           variant="grid"
         minWidth={1480}
           showIndex
@@ -855,14 +902,17 @@ function sumMoveTotals(rows: Array<{ qty: string; amount: string }>) {
 
 function refreshFinishedGoodsQueries(queryClient: QueryClient, { refetch }: { refetch: boolean }) {
   const refetchType = refetch ? 'active' : 'none'
-  void Promise.all(
-    [
+  void Promise.all([
+    ...[
       ['finished-goods-stock'],
       ['finished-goods-receipts'],
       ['finished-goods-order-options'],
       ['finished-product-options'],
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType })),
-  )
+    // Số theo kỳ trên Tồn không vá tay được (SL / đơn giá sửa làm đổi đầu kỳ, nhập, cuối kỳ) — luôn tải
+    // lại bảng Tồn đang mở; dữ liệu cũ vẫn hiện trong lúc chờ.
+    queryClient.invalidateQueries({ queryKey: ['finished-goods-stock', 'period'], refetchType: 'active' }),
+  ])
 }
 
 /**
@@ -873,25 +923,30 @@ function isManualNewEntry(input: { id?: string; payload: UpsertReceiptPayload })
   return !input.id && !input.payload.orderCode?.trim()
 }
 
+type FinishedGoodsStockData = { totals: StockTotals; items: FinishedGoodsStockRow[] }
+
 function patchFinishedGoodsCaches(
   queryClient: QueryClient,
   input: { id?: string; payload: UpsertReceiptPayload },
 ) {
+  // Tồn có nhiều bản cache: không kỳ (hộp thoại lập phiếu xuất) và theo từng kỳ (bảng Tồn) — vá cả.
   const stockKey = ['finished-goods-stock']
   const receiptKey = ['finished-goods-receipts']
   void queryClient.cancelQueries({ queryKey: stockKey })
   void queryClient.cancelQueries({ queryKey: receiptKey })
-  const prevStock = queryClient.getQueryData<{ totals: StockTotals; items: FinishedGoodsStockRow[] }>(stockKey)
+  const prevStock = queryClient.getQueriesData<FinishedGoodsStockData>({ queryKey: stockKey })
   const prevReceipts = queryClient.getQueryData<{ items: FinishedGoodsReceiptRow[] }>(receiptKey)
-
-  if (input.id) {
-    queryClient.setQueryData(stockKey, (current: typeof prevStock) => {
+  const patchStock = (patch: (items: FinishedGoodsStockRow[]) => FinishedGoodsStockRow[]) =>
+    queryClient.setQueriesData<FinishedGoodsStockData>({ queryKey: stockKey }, (current) => {
       if (!current) return current
-      const items = current.items.map((item) =>
-        item.id === input.id ? patchFinishedGoodsStockRow(item, input.payload) : item,
-      )
+      const items = patch(current.items)
       return { ...current, items, totals: sumStockTotals(items) }
     })
+
+  if (input.id) {
+    patchStock((items) =>
+      items.map((item) => (item.id === input.id ? patchFinishedGoodsStockRow(item, input.payload) : item)),
+    )
     queryClient.setQueryData(receiptKey, (current: typeof prevReceipts) => {
       if (!current) return current
       return {
@@ -902,30 +957,22 @@ function patchFinishedGoodsCaches(
       }
     })
   } else if (input.payload.orderCode) {
-    queryClient.setQueryData(stockKey, (current: typeof prevStock) => {
-      if (!current) return current
-      const items = current.items.map((item) =>
-        item.orderCode === input.payload.orderCode
-          ? addFinishedGoodsInboundQty(item, input.payload)
-          : item,
-      )
-      return { ...current, items, totals: sumStockTotals(items) }
-    })
+    patchStock((items) =>
+      items.map((item) =>
+        item.orderCode === input.payload.orderCode ? addFinishedGoodsInboundQty(item, input.payload) : item,
+      ),
+    )
   } else {
-    queryClient.setQueryData(stockKey, (current: typeof prevStock) => {
-      const created = createdFinishedGoodsStockRow(input.payload)
-      const items = [created, ...(current?.items ?? [])]
-      return {
-        totals: sumStockTotals(items),
-        items,
-      }
-    })
+    const created = createdFinishedGoodsStockRow(input.payload)
+    patchStock((items) => [created, ...items])
   }
 
   return {
     rollback: () => {
-      if (prevStock) queryClient.setQueryData(stockKey, prevStock)
-      else queryClient.removeQueries({ queryKey: stockKey })
+      for (const [queryKey, data] of prevStock) {
+        if (data) queryClient.setQueryData(queryKey, data)
+        else queryClient.removeQueries({ queryKey, exact: true })
+      }
       if (prevReceipts) queryClient.setQueryData(receiptKey, prevReceipts)
     },
   }

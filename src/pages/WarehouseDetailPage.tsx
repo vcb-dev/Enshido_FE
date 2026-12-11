@@ -177,15 +177,9 @@ export function WarehouseDetailPage() {
   const stockKey = stockWarehouseCode(warehouse)
   const title = activeSection ? `${activeSection.name} — ${warehouse.shortName}` : warehouse.name
   const subtitle = warehouse.description
-  // Kỳ xem áp cho Tồn / Nhập / Xuất của các kho NVL / BTP — Xuất nháp là phiếu đang mở, không theo kỳ.
-  // Sổ tài sản (Tồn kho dụng cụ) là hiện trạng, không theo kỳ.
-  const toolAssets = warehouse.code === TOOL_WAREHOUSE && (!activeSection || activeSection.code === 'stock')
-  // Kho sửa chữa là sổ phiếu, không có tồn theo kỳ.
-  const showPeriod =
-    warehouse.code !== THANH_PHAM_WAREHOUSE &&
-    warehouse.code !== REPAIR_WAREHOUSE &&
-    activeSection?.code !== 'drafts' &&
-    !toolAssets
+  // Kỳ xem áp cho mọi kho: Tồn / Nhập / Xuất của NVL / BTP / tiêu hao / thành phẩm, sổ tài sản dụng cụ
+  // (theo ngày mua), kho sửa chữa (hàng có mặt trong kỳ). Xuất nháp là phiếu đang mở, không theo kỳ.
+  const showPeriod = activeSection?.code !== 'drafts'
 
   return (
     <Stack

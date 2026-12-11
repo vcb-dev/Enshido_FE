@@ -7,6 +7,9 @@ import { REPAIR_STAGE_LABEL, REPAIR_STATUS_OPTIONS } from '../api/repairs'
 import { columnName, type XlsxCell, type XlsxSheet } from '../dashboard/xlsx'
 import type { StockProfile } from './catalog'
 import type { WarehousePeriod } from './warehousePeriod'
+import { repairInPeriod } from './repairs/repairPeriod'
+
+export { repairInPeriod }
 
 /**
  * File Excel kiểm kê: mỗi kho một sheet. Kho có NXT (NVL chính / BTP / tiêu hao / thành phẩm) ghi
@@ -347,16 +350,6 @@ export function toolAuditSheet(input: { name: string; title: string; today: stri
 function returnedBy(item: RepairItem, to: string) {
   if (item.returnedQty == null || !item.returnedAt) return 0
   return item.returnedAt.slice(0, 10) <= to ? item.returnedQty : 0
-}
-
-/** Hàng có mặt trong kho sửa chữa lúc nào đó trong kỳ: nhận trước cuối kỳ, chưa trả đủ trước đầu kỳ. */
-export function repairInPeriod(item: RepairItem, period: WarehousePeriod) {
-  if (item.receivedAt.slice(0, 10) > period.to) return false
-  const returnedBefore =
-    item.returnedAt && item.returnedQty != null && item.returnedAt.slice(0, 10) < period.from
-      ? item.returnedQty
-      : 0
-  return item.qty - returnedBefore > 0
 }
 
 const REPAIR_STATUS_LABEL = Object.fromEntries(REPAIR_STATUS_OPTIONS.map((o) => [o.value, o.label]))
