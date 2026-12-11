@@ -24,7 +24,12 @@ import {
  */
 export type FgCostChoice = { enabled: boolean; columns: string[]; kinds: FgCostKind[] }
 
-const STORAGE_KEY = 'enshido.fg-cost-export'
+const STORAGE_KEY = 'enshido.fg-cost-export.v2'
+/**
+ * Bản trước 2026-12-11 (mỗi phiếu xuất một dòng): cột mặc định đã đổi (SL xuất / bổ sung / dùng, TL thu
+ * hồi, Mã sản phẩm) nên chỉ giữ tick xuất + khoản chi phí, cột về mặc định mới.
+ */
+const LEGACY_STORAGE_KEY = 'enshido.fg-cost-export'
 
 export const FG_COST_DEFAULT_CHOICE: FgCostChoice = {
   enabled: false,
@@ -35,7 +40,10 @@ export const FG_COST_DEFAULT_CHOICE: FgCostChoice = {
 /** Bỏ khoá cột / khoản không còn trong danh mục. */
 export function loadFgCostChoice(): FgCostChoice {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<FgCostChoice> | null
+    const current = localStorage.getItem(STORAGE_KEY)
+    const legacy = current == null ? localStorage.getItem(LEGACY_STORAGE_KEY) : null
+    const parsed = JSON.parse(current ?? legacy ?? 'null') as Partial<FgCostChoice> | null
+    const saved = parsed && current == null ? { ...parsed, columns: undefined } : parsed
     const columns = (saved?.columns ?? []).filter((key) => FG_COST_COLUMNS.some((column) => column.key === key))
     const kinds = (saved?.kinds ?? []).filter((kind) => FG_COST_ALL_KINDS.includes(kind))
     return {

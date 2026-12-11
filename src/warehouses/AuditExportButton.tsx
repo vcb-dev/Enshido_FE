@@ -60,6 +60,7 @@ import {
   finishedGoodsAuditSheet,
   formatDay,
   repairAuditSheet,
+  restorePickedKeys,
   stockAuditSheet,
   toolAuditSheet,
   type AnyAuditColumn,
@@ -119,24 +120,39 @@ async function buildSheet(
 }
 
 const COLUMNS_STORAGE_KEY = 'enshido.audit-export-columns'
+/** Mọi cột có trong danh mục lúc lưu, theo kho — cột thêm sau đó mặc định bật cho người đã lưu. */
+const COLUMNS_SEEN_STORAGE_KEY = 'enshido.audit-export-columns-seen'
 
 type PickedColumns = Partial<Record<WarehouseCode, string[]>>
 
-/** Cột đã tick lần xuất trước, theo từng kho; bỏ khoá cột không còn trong danh mục. */
-function loadPickedColumns(warehouses: WarehouseDef[], period: WarehousePeriod): PickedColumns {
-  let saved: PickedColumns = {}
+function readColumns(key: string): PickedColumns {
   try {
-    saved = (JSON.parse(localStorage.getItem(COLUMNS_STORAGE_KEY) ?? '{}') as PickedColumns) ?? {}
+    return (JSON.parse(localStorage.getItem(key) ?? '{}') as PickedColumns) ?? {}
   } catch {
-    saved = {}
+    return {}
   }
+}
+
+/** Cột đã tick lần xuất trước, theo từng kho; bỏ khoá cột không còn trong danh mục, thêm cột mới. */
+function loadPickedColumns(warehouses: WarehouseDef[], period: WarehousePeriod): PickedColumns {
+  const saved = readColumns(COLUMNS_STORAGE_KEY)
+  const seen = readColumns(COLUMNS_SEEN_STORAGE_KEY)
   const result: PickedColumns = {}
   for (const warehouse of warehouses) {
     const columns = auditColumnsFor(warehouse.code, period)
-    const keys = (saved[warehouse.code] ?? []).filter((key) => columns.some((column) => column.key === key))
-    result[warehouse.code] = keys.length ? keys : defaultAuditKeys(columns)
+    result[warehouse.code] = restorePickedKeys(columns, saved[warehouse.code], seen[warehouse.code])
   }
   return result
+}
+
+function savePickedColumns(picked: PickedColumns, warehouses: WarehouseDef[], period: WarehousePeriod) {
+  const seen = readColumns(COLUMNS_SEEN_STORAGE_KEY)
+  for (const warehouse of warehouses) {
+    const keys = auditColumnsFor(warehouse.code, period).map((column) => column.key)
+    seen[warehouse.code] = Array.from(new Set([...(seen[warehouse.code] ?? []), ...keys]))
+  }
+  localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(picked))
+  localStorage.setItem(COLUMNS_SEEN_STORAGE_KEY, JSON.stringify(seen))
 }
 
 export function AuditExportButton() {
@@ -221,7 +237,7 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
       const sheets = await Promise.all(jobs)
       const onlyCost = costOn && chosen.length === 0
       downloadXlsx(`${onlyCost ? 'chi-phi-thanh-pham' : 'kiem-ke-kho'}-${period.from}_${period.to}`, sheets)
-      localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(picked))
+      savePickedColumns(picked, warehouses, period)
       if (showCost) saveFgCostChoice(cost)
       toast.success(onlyCost ? 'Đã xuất file chi phí thành phẩm' : `Đã xuất file kiểm kê ${sheets.length} sheet`)
       onClose()

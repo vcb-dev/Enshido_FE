@@ -85,6 +85,31 @@ export function defaultAuditKeys(columns: readonly AnyAuditColumn[]) {
   return columns.filter((column) => column.defaultOn !== false).map((column) => column.key)
 }
 
+/**
+ * Cột thêm vào danh mục sau khi đã có hộp thoại chọn cột (PR FE #162). Lựa chọn lưu từ trước khi
+ * nhớ danh sách cột đã thấy (`seen`) coi như chưa thấy các cột này.
+ */
+export const AUDIT_COLUMNS_ADDED_LATER: readonly string[] = ['productCode']
+
+/**
+ * Cột tick lại từ lần xuất trước: giữ cột đã tick còn trong danh mục, thêm cột mới (mặc định bật) chưa có
+ * lúc lưu — để cột mới như "Mã sản phẩm" không bị ẩn với người đã lưu lựa chọn. Chưa lưu gì thì mặc định.
+ */
+export function restorePickedKeys(
+  columns: readonly AnyAuditColumn[],
+  saved: readonly string[] | undefined,
+  seen: readonly string[] | undefined,
+) {
+  const keys = columns.map((column) => column.key)
+  const kept = new Set((saved ?? []).filter((key) => keys.includes(key)))
+  if (!kept.size) return defaultAuditKeys(columns)
+  const known = new Set(seen ?? keys.filter((key) => !AUDIT_COLUMNS_ADDED_LATER.includes(key)))
+  for (const column of columns) {
+    if (column.defaultOn !== false && !known.has(column.key)) kept.add(column.key)
+  }
+  return keys.filter((key) => kept.has(key))
+}
+
 /** Cột sẽ xuất: theo danh sách tick (giữ thứ tự danh mục), bỏ cột công thức thiếu cột nó cần. */
 export function activeAuditColumns<R>(columns: readonly AuditColumn<R>[], picked?: readonly string[]) {
   const chosen = columns.filter((column) => (picked ? picked.includes(column.key) : column.defaultOn !== false))
@@ -341,6 +366,7 @@ export function finishedGoodsAuditColumns(): AuditColumn<FinishedGoodsStockRow>[
   const info: AuditColumn<R>[] = [
     { key: 'stt', label: 'STT', width: 5, cell: (_, at) => at.index },
     { key: 'sxCode', label: 'Mã SX', width: 11, cell: (row) => text(row.sxCode ?? row.model3dCode) },
+    { key: 'productCode', label: 'Mã sản phẩm', width: 14, cell: (row) => text(row.productCode) },
     { key: 'intakeCode', label: 'Mã đơn hàng', width: 11, cell: (row) => text(row.intakeCode) },
     { key: 'orderCode', label: 'Mã lệnh', width: 11, cell: (row) => row.orderCode },
     { key: 'description', label: 'Mô tả', width: 32, cell: (row) => row.description },

@@ -707,7 +707,16 @@ function IntakeOrderFormDialog({
                 validateDueDate(value, values.createdDate, Boolean(row)),
             }}
           />
-          <FormTextField<FormValues> name="trackingCode" label="Mã sản phẩm" clearable />
+          {/* Bắt buộc với đơn mới (2026-12-11) — báo cáo tồn / chi phí thành phẩm lấy mã này. Đơn cũ chưa có mã vẫn sửa được. */}
+          <FormTextField<FormValues>
+            name="trackingCode"
+            label="Mã sản phẩm"
+            required={!row}
+            clearable
+            rules={{
+              validate: (value) => Boolean(row) || Boolean(String(value ?? '').trim()) || 'Nhập Mã sản phẩm',
+            }}
+          />
         </FormRow>
 
         {/* Các ô này in thẳng lên phiếu sản xuất (Size, Kích thước, Loại đá, Màu xi, Khắc laser). */}

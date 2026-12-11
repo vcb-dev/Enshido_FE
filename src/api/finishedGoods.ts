@@ -37,6 +37,8 @@ export type FinishedGoodsStockRow = {
   intakeCode: string | null
   /** Mã SX (vd SZR39) — cột Mã SX bên Lệnh sản xuất; null = đơn tạo tay / tồn đầu kỳ. */
   sxCode: string | null
+  /** Mã sản phẩm nhập lúc tạo đơn; null = chưa nhập / thành phẩm nhập tay. Server cũ chưa trả. */
+  productCode?: string | null
   /** Mã của khách trên đơn — điền sẵn vào dòng phiếu xuất. */
   customerCode: string | null
   /** Khách gợi ý khi lập phiếu xuất; null = hàng nhập tay, không đoán được. */
@@ -258,6 +260,8 @@ export function getFinishedGoodsStockApi(search = '', period?: { from: string; t
 export type FgCostReportOrder = {
   intakeCode: string | null
   sxCode: string | null
+  /** Mã sản phẩm lúc tạo đơn (không gồm mã nội bộ KHO-…). */
+  productCode?: string | null
   model3dCode: string | null
   description: string
   productName: string | null
@@ -284,11 +288,45 @@ export type FgCostReportOrder = {
   cutAt: string | null
 }
 
+/**
+ * Cấu thành chi phí gộp sẵn ở server: mỗi vật tư một dòng. Số theo đơn vị tính kho của mã
+ * (mã gram / ct là TL); chuỗi số thập phân.
+ */
+export type FgCostReportLine = {
+  kind: 'MATERIAL' | 'RECOVERED' | 'LABOR' | 'OTHER'
+  sku: string | null
+  name: string
+  unit: string | null
+  /** SL xuất cho đơn, đã trừ BTP hàng đạt nhập lại rồi xuất lại. */
+  issuedQty: string | null
+  /** SL xuất bổ sung (thợ xin thêm). */
+  extraQty: string | null
+  /** BTP hàng đạt nhập lại kho rồi khâu sau xuất lại — đã trừ khỏi SL xuất. */
+  restockQty: string | null
+  /** SL dùng = SL xuất + SL xuất bổ sung. */
+  qty: string | null
+  count: string | null
+  gram: string | null
+  /** TL nguyên liệu thu hồi nhập lại kho (g). */
+  recoveredGram: string | null
+  unitPrice: string | null
+  issuedAmount: string | null
+  recoveredAmount: string | null
+  /** Giá trị vào giá vốn = xuất − thu hồi; tiền công / chi phí khác là số tiền. */
+  amount: string
+  /** YYYY-MM-DD */
+  date: string | null
+  source: string | null
+  note: string | null
+}
+
 export type FgCostReportItem = {
   orderCode: string
   order: FgCostReportOrder
   /** Cùng bảng giá vốn với màn chi phí của đơn — số dùng tính Giá trị trên Tồn. */
   costing: OrderCosting
+  /** Mỗi vật tư một dòng; server cũ chưa có thì FE tự dựng từ `costing`. */
+  lines?: FgCostReportLine[]
 }
 
 /** Báo cáo chi phí các thành phẩm (thủ kho / kế toán) — gửi mã lệnh các thành phẩm có trong kỳ xuất. */
