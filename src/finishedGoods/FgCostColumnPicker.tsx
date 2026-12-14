@@ -20,7 +20,8 @@ import {
 
 /**
  * Sheet "Chi phí thành phẩm" trong hộp thoại Xuất Excel kiểm kê: tick có xuất không, cột nào, khoản
- * chi phí nào. Lựa chọn nhớ giữa các lần xuất.
+ * chi phí nào. Cột + khoản nhớ giữa các lần xuất; tick xuất thì không nhớ — mỗi lần mở hộp thoại luôn
+ * tick sẵn (2026-12-14: kế toán xuất trên trình duyệt đã lưu bỏ tick nên mất sheet mà không biết).
  */
 export type FgCostChoice = { enabled: boolean; columns: string[]; kinds: FgCostKind[] }
 
@@ -32,12 +33,12 @@ const STORAGE_KEY = 'enshido.fg-cost-export.v2'
 const LEGACY_STORAGE_KEY = 'enshido.fg-cost-export'
 
 export const FG_COST_DEFAULT_CHOICE: FgCostChoice = {
-  enabled: false,
+  enabled: true,
   columns: FG_COST_DEFAULT_COLUMNS,
   kinds: FG_COST_ALL_KINDS,
 }
 
-/** Bỏ khoá cột / khoản không còn trong danh mục. */
+/** Bỏ khoá cột / khoản không còn trong danh mục. Tick xuất luôn bật, bỏ qua giá trị đã lưu. */
 export function loadFgCostChoice(): FgCostChoice {
   try {
     const current = localStorage.getItem(STORAGE_KEY)
@@ -47,7 +48,7 @@ export function loadFgCostChoice(): FgCostChoice {
     const columns = (saved?.columns ?? []).filter((key) => FG_COST_COLUMNS.some((column) => column.key === key))
     const kinds = (saved?.kinds ?? []).filter((kind) => FG_COST_ALL_KINDS.includes(kind))
     return {
-      enabled: saved?.enabled === true,
+      enabled: true,
       columns: columns.length ? columns : FG_COST_DEFAULT_COLUMNS,
       kinds: kinds.length ? kinds : FG_COST_ALL_KINDS,
     }
@@ -56,8 +57,9 @@ export function loadFgCostChoice(): FgCostChoice {
   }
 }
 
+/** Chỉ lưu cột + khoản; bỏ tick chỉ có tác dụng cho lần xuất đó. */
 export function saveFgCostChoice(choice: FgCostChoice) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(choice))
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ columns: choice.columns, kinds: choice.kinds }))
 }
 
 /** Có tick cột nhưng không chọn khoản chi phí nào thì không xuất được. */

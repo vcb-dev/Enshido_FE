@@ -186,11 +186,8 @@ function AuditExportDialog({ onClose }: { onClose: () => void }) {
   // Danh mục cột không phụ thuộc kỳ nên đọc một lần lúc mở hộp thoại.
   const [picked, setPicked] = useState<PickedColumns>(() => loadPickedColumns(warehouses, period))
   const [expanded, setExpanded] = useState<WarehouseCode | 'cost' | null>(null)
-  const [cost, setCost] = useState<FgCostChoice>(() => {
-    const saved = loadFgCostChoice()
-    // Tài khoản chỉ xuất được chi phí (kế toán) thì tick sẵn — không còn sheet nào khác.
-    return warehouses.length ? saved : { ...saved, enabled: true }
-  })
+  // Sheet chi phí luôn tick sẵn mỗi lần mở hộp thoại; bỏ tick chỉ áp cho lần xuất này.
+  const [cost, setCost] = useState<FgCostChoice>(loadFgCostChoice)
   const costOn = showCost && cost.enabled
   const costError = costOn ? fgCostChoiceError(cost) : null
   const pickedOf = (code: WarehouseCode) => picked[code] ?? []
