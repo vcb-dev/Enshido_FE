@@ -9,6 +9,7 @@ import { PrintSheetSkeleton } from '../components/ui'
 import { formatGram } from '../finishedGoods/invoice'
 import { moneyInWords } from '../finishedGoods/moneyWords'
 import { REQUEST_TYPE_META } from '../orders/catalog'
+import { mergeShipmentLines } from '../finishedGoods/shipmentGroups'
 
 type Paper = 'A5' | 'A4'
 
@@ -219,7 +220,8 @@ function ShipmentSheet({ shipment }: { shipment: ShipmentDetail }) {
           </tr>
         </thead>
         <tbody>
-          {shipment.lines.map((line, index) => (
+          {/* Gộp dòng các lệnh cùng đơn hàng (lô SX SLL, lệnh bù) thành một dòng mỗi đơn hàng. */}
+          {mergeShipmentLines(shipment.lines).map((line, index) => (
             <tr key={line.id}>
               <td>{index + 1}</td>
               <td>{line.intakeCode ?? '—'}</td>
