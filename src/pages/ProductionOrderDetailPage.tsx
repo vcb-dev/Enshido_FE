@@ -106,6 +106,7 @@ import { SubTicketWorkActions } from '../orders/SubTicketWorkActions'
 import { ReworkChildren } from '../orders/ReworkChildren'
 import { AssignWorkerDialog } from '../orders/SubTicketDialogs'
 import { stageWorkersFrom } from '../orders/stageWorkers'
+import { ReassignWorkerButton } from '../orders/ReassignWorkerButton'
 import { KeeperConfirmDialog } from '../orders/KeeperConfirmDialog'
 import { confirmDialog } from '../components/ui/ConfirmDialog'
 import { TicketQcActions } from '../orders/TicketQcActions'
@@ -629,9 +630,21 @@ export function ProductionOrderDetailPage() {
                           Phiếu đã chốt lỗi — tạo phiếu bù để làm lại phần lỗi
                         </Typography>
                       ) : parentWork?.state === 'WORKING' ? (
-                        <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>
-                          Chờ thợ báo xong
-                        </Typography>
+                        <>
+                          <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>
+                            Chờ thợ báo xong
+                          </Typography>
+                          {/* Thợ đang làm nghỉ đột xuất: thủ kho / admin đổi sang thợ khác (khớp BE). */}
+                          {parentOpenEntry && (isKeeper || isAdmin) && !locked ? (
+                            <ReassignWorkerButton
+                              orderCode={order.code}
+                              no={null}
+                              ticketCode={order.code}
+                              entry={parentOpenEntry}
+                              workers={stageWorkers}
+                            />
+                          ) : null}
+                        </>
                       ) : parentWork?.state === 'WAITING' ? (
                         <Button
                           size="large"
@@ -944,6 +957,7 @@ export function ProductionOrderDetailPage() {
                               locked={locked}
                               busy={undoReturn.isPending}
                               undoingEntryId={undoReturn.isPending ? undoReturn.variables?.id : null}
+                              workers={stageWorkers}
                               onAssign={(ticket, stageOptions) => setAssignTarget({ ticket, stageOptions })}
                               onKeeperConfirm={setKeeperTarget}
                               onUndoReturn={(entry) => undoReturn.mutate(entry)}
