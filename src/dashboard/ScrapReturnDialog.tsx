@@ -24,7 +24,13 @@ import {
   type ScrapWorker,
 } from '../api/lossReports'
 import { type OrderMetalType } from '../api/intakeOrders'
-import { COPPER_RECOVERED_NAME, metalOf, recoveredMaterialName, useMetalTypes } from '../api/metalTypes'
+import {
+  COPPER_RECOVERED_NAME,
+  metalOf,
+  recoveredMaterialName,
+  SILVER_WEEKLY_SCRAP_NAME,
+  useMetalTypes,
+} from '../api/metalTypes'
 import { STAGE_LABEL } from '../orders/catalog'
 import { AutocompleteInput, DateField, TrashIcon } from '../components/ui'
 import { useIsMobile } from '../hooks/useBreakpoint'
@@ -32,7 +38,7 @@ import { todayKey, weekLabel, weekStart } from './lossReport'
 
 /**
  * Thủ kho nhận mạt vụn thợ gom cả tuần, cô lại và cân trả — một lần nhập được cho nhiều thợ, cùng một
- * kim loại. Mỗi dòng là một phiếu: lưu là nhập kho NVL "Bạc nguyên liệu S925" A00001 (bạc) hoặc
+ * kim loại. Mỗi dòng là một phiếu: lưu là nhập kho NVL "Mạt vụn thu hồi" (bạc, từ 2026-12-15) hoặc
  * "Vàng <tuổi> thu hồi" (vàng, chọn tuổi) và trừ vào hao hụt tuần đó của thợ ở báo cáo kim loại đó.
  */
 type Row = { key: number; worker: ScrapWorker | null; weight: string; note: string }
@@ -80,7 +86,7 @@ export function ScrapReturnDialog({
       : null
     : metal === 'COPPER'
       ? COPPER_RECOVERED_NAME
-      : recoveredMaterialName(null)
+      : SILVER_WEEKLY_SCRAP_NAME
 
   useEffect(() => {
     if (!open) return

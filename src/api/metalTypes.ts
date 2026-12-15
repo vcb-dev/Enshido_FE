@@ -88,3 +88,6 @@ export function recoveredMaterialName(metal: MetalType | null | undefined) {
 
 /** Đồng thu hồi về thẳng đồng nguyên liệu (2026-12-04) — khớp BE `COPPER_RECOVERED_SKU`. */
 export const COPPER_RECOVERED_NAME = 'Đồng vàng (A00210)'
+
+/** Mã NVL nhận mạt vụn bạc thợ nộp cuối tuần (từ 2026-12-15, tách khỏi S925 A00001). Server tự tạo nếu chưa có. */
+export const SILVER_WEEKLY_SCRAP_NAME = 'Mạt vụn thu hồi'
