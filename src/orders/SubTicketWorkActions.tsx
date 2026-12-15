@@ -28,6 +28,8 @@ import { ReworkChildren } from './ReworkChildren'
 import { defectScopeText, productionClosed, skipsStone, STAGE_LABEL, ticketReworks } from './catalog'
 import { openableStages, SubTicketFormDialog } from './SubTicketDialogs'
 import { blankForSkip, skipPlan, SkipStagesDialog } from './SkipStagesDialog'
+import { ReassignWorkerButton } from './ReassignWorkerButton'
+import type { StageWorker } from './stageWorkers'
 import { useOrderMutation } from './useOrderMutation'
 
 /**
@@ -42,6 +44,7 @@ export function SubTicketWorkActions({
   locked,
   busy = false,
   undoingEntryId,
+  workers,
   onAssign,
   onUndoReturn,
   onKeeperConfirm,
@@ -54,6 +57,8 @@ export function SubTicketWorkActions({
   locked: boolean
   busy?: boolean
   undoingEntryId?: string | null
+  /** Thợ kèm khâu được làm — cho nút "Đổi thợ" khi thợ đang làm nghỉ đột xuất. */
+  workers: StageWorker[]
   onAssign: (ticket: SubTicket, stages: StageCode[]) => void
   onUndoReturn: (entry: StageEntry) => void
   onKeeperConfirm: (entry: StageEntry) => void
@@ -229,6 +234,16 @@ export function SubTicketWorkActions({
           <Button size="large" variant="outlined" color="inherit" disabled={pending} onClick={() => onUndoReturn(last)}>
             {undoingEntryId === last.id ? 'Đang gỡ…' : 'Gỡ nhận lại'}
           </Button>
+        ) : null}
+        {/* Thợ đã nhận hàng, đang làm mà nghỉ đột xuất: thủ kho / admin đổi sang thợ khác (khớp BE). */}
+        {ticket.state === 'WORKING' && openEntry && !openEntry.defectReportedAt && canKeeper && active ? (
+          <ReassignWorkerButton
+            orderCode={order.code}
+            no={ticket.no}
+            ticketCode={ticket.code}
+            entry={openEntry}
+            workers={workers}
+          />
         ) : null}
         {canSkip ? (
           <Button size="large" variant="outlined" color="inherit" disabled={pending} onClick={() => setSkipOpen(true)}>

@@ -1331,6 +1331,23 @@ export function skipSubTicketStagesApi(code: string, no: number, payload: SkipSt
   })
 }
 
+/** Thủ kho / admin đổi thợ khâu đang làm (thợ nghỉ đột xuất) — hao hụt cả khâu tính cho thợ mới. */
+export type ReassignWorkerPayload = { craftsmanUserId: string; note: string }
+
+export function reassignOrderWorkerApi(code: string, payload: ReassignWorkerPayload) {
+  return orderFetch(orderPath(code, '/work/reassign'), {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function reassignSubTicketWorkerApi(code: string, no: number, payload: ReassignWorkerPayload) {
+  return orderFetch(ticketPath(code, no, '/reassign'), {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function cancelOrderPendingApi(code: string) {
   return orderFetch(orderPath(code, '/work/pending'), { method: 'DELETE' })
 }
