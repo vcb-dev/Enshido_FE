@@ -38,6 +38,7 @@ import { formatGram } from '../finishedGoods/invoice'
 import { ShipmentFormDialog } from '../finishedGoods/ShipmentFormDialog'
 import { formatDateTime } from '../orders/catalog'
 import { ConfirmDeleteDialog } from '../warehouses/ConfirmDeleteDialog'
+import { mergeShipmentLines } from '../finishedGoods/shipmentGroups'
 
 const NUM = { textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const
 
@@ -237,7 +238,8 @@ export function ShipmentDetailPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {shipment.lines.map((line) => (
+              {/* Một dòng mỗi đơn hàng: gộp đơn gốc, lô SX SLL, lệnh bù (giống phiếu in). */}
+              {mergeShipmentLines(shipment.lines).map((line) => (
                 <TableRow key={line.id}>
                   <TableCell>
                     {line.intakeCode ? (
@@ -262,7 +264,13 @@ export function ShipmentDetailPage() {
                       <Box>
                         <Typography variant="body2">{line.description}</Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {[line.sizeLabel && `Size ${line.sizeLabel}`, line.mainMaterial].filter(Boolean).join(' · ')}
+                          {[
+                            line.sizeLabel && `Size ${line.sizeLabel}`,
+                            line.mainMaterial,
+                            line.orderCodes.length > 1 ? `gồm lệnh ${line.orderCodes.join(', ')}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </Typography>
                       </Box>
                     </Stack>

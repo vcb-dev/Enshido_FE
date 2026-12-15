@@ -23,12 +23,24 @@ import {
   TrashIcon,
 } from '../components/ui'
 import { FormFreeSoloField } from '../orders/FreeSoloFields'
-import { gramOf, formatGram, invoiceAmount, INVOICE_FIELD_LABELS, missingInvoiceFields } from './invoice'
+import { formatGram, invoiceAmount, INVOICE_FIELD_LABELS, missingInvoiceFields } from './invoice'
+import {
+  allocateGroup,
+  compareOrderCode,
+  expandGroupLine,
+  type GroupMember,
+  groupAutoWeight,
+  shipmentGroupKey,
+} from './shipmentGroups'
 
 type LineValues = {
+  /**
+   * Đơn hàng của dòng: mã DH… (gộp đơn gốc + lô SX SLL + lệnh bù), đơn không có DH thì mã lệnh.
+   * Lưu thì tách ra từng lệnh (`expandGroupLine`).
+   */
   orderCode: string
   qty: string
-  /** Chỉ dùng khi đơn không tự tính được TL từ Xi. */
+  /** TL nhập tay cho phần lấy từ lệnh chưa tự tính được TL (chưa có TL QC cân). */
   weightGram: string
   materialUnitPrice: string
   laborAmount: string
@@ -67,6 +79,16 @@ function pickLabel(info: OrderStockInfo | undefined, orderCode: string) {
   return info?.intakeCode?.trim() || info?.stockCode || orderCode
 }
 
+/** Một đơn hàng trên phiếu xuất: các lệnh SX cùng mã DH… còn hàng trong kho. */
+type GroupInfo = {
+  key: string
+  label: string
+  /** Lệnh đầu tiên — mô tả, size, người đặt… hiện cho cả dòng. */
+  info: OrderStockInfo
+  members: Array<GroupMember & { unitCost: string }>
+  remaining: number
+}
+
 /** Hình thức thanh toán điền sẵn trên phiếu xuất (tiền mặt / chuyển khoản). */
 const DEFAULT_PAYMENT_METHOD = 'TM/CK'
 
@@ -89,20 +111,6 @@ const EMPTY_LINE: LineValues = {
   otherAmount: '',
   note: '',
   customerCode: '',
-}
-
-function lineFromStock(orderCode: string | null | undefined, stock: FinishedGoodsStockRow[]): LineValues {
-  const code = orderCode?.trim()
-  if (!code) return { ...EMPTY_LINE }
-  const row = stock.find((item) => item.orderCode === code)
-  if (!row) return { ...EMPTY_LINE, orderCode: code }
-  return {
-    ...EMPTY_LINE,
-    orderCode: code,
-    qty: String(row.remainingQty >= 1 ? row.remainingQty : 1),
-    note: row.description,
-    customerCode: row.customerCode ?? '',
-  }
 }
 
 const digitsOnly = (value: string) => value.replace(/\D/g, '')
@@ -138,8 +146,9 @@ function todayYmd() {
 }
 
 /**
- * Lập / sửa phiếu xuất hàng thành phẩm. Mỗi dòng là một đơn còn hàng trong kho;
- * SL không vượt tồn còn lại, chi phí hiện theo giá vốn hiện tại (chụp lại khi lưu).
+ * Lập / sửa phiếu xuất hàng thành phẩm. Mỗi dòng là một đơn hàng DH… còn hàng trong kho — gộp
+ * đơn gốc, lô SX SLL, lệnh bù (2026-12-15); lưu thì tách ra từng lệnh. SL không vượt tồn cả đơn,
+ * chi phí hiện theo giá vốn hiện tại (chụp lại khi lưu).
  */
 export function ShipmentFormDialog({
   open,
@@ -156,7 +165,7 @@ export function ShipmentFormDialog({
   shipment: ShipmentDetail | null
   stock: FinishedGoodsStockRow[]
   paymentMethods: string[]
-  /** Đơn chọn sẵn (mã lệnh) — mỗi đơn một dòng, vd tick nhiều đơn ở tab Tồn rồi bấm Xuất. */
+  /** Đơn chọn sẵn (mã lệnh), vd tick nhiều đơn ở tab Tồn rồi bấm Xuất — gộp một dòng mỗi đơn hàng. */
   initialOrderCodes?: string[]
   saving: boolean
   onClose: () => void
@@ -181,17 +190,7 @@ export function ShipmentFormDialog({
               : '',
             paymentMethod: shipment.paymentMethod || DEFAULT_PAYMENT_METHOD,
             note: shipment.note ?? '',
-            lines: shipment.lines.map((line) => ({
-              orderCode: line.orderCode,
-              qty: String(line.qty),
-              weightGram: line.weightGram ?? '',
-              materialUnitPrice: moneyInput(line.materialUnitPrice),
-              laborAmount: moneyInput(line.laborAmount),
-              stoneAmount: moneyInput(line.stoneAmount),
-              otherAmount: moneyInput(line.otherAmount),
-              note: line.note ?? '',
-              customerCode: line.customerCode ?? '',
-            })),
+            lines: groupedShipmentLines(shipment),
           }
         : {
             shippedAt: todayYmd(),
@@ -200,7 +199,7 @@ export function ShipmentFormDialog({
             paymentMethod: DEFAULT_PAYMENT_METHOD,
             note: '',
             lines: initialCodes.length
-              ? initialCodes.map((code) => lineFromStock(code, stock))
+              ? initialLines(initialCodes, stock)
               : [{ ...EMPTY_LINE }],
           },
     )
@@ -209,10 +208,9 @@ export function ShipmentFormDialog({
   // Tồn về sau khi mở hộp: điền SL / ghi chú / mã khách cho các dòng chọn sẵn chưa được điền.
   useEffect(() => {
     if (!open || shipment || !initialCodes.length) return
-    initialCodes.forEach((code, index) => {
+    initialLines(initialCodes, stock).forEach((filled, index) => {
       const line = form.getValues(`lines.${index}`)
-      if (!line || line.orderCode !== code || line.note) return
-      const filled = lineFromStock(code, stock)
+      if (!line || line.orderCode !== filled.orderCode || line.note) return
       if (!filled.note && filled.qty === '1') return
       form.setValue(`lines.${index}.qty`, filled.qty)
       form.setValue(`lines.${index}.note`, filled.note)
@@ -261,95 +259,158 @@ export function ShipmentFormDialog({
     return map
   }, [stock, shipment])
 
-  // Xuất theo tồn kho thành phẩm: chỉ liệt kê mặt hàng còn tồn (cộng cả hàng
-  // đang nằm trên chính phiếu khi sửa), hiện bằng mã đơn hàng DH….
-  // Giá trị lưu vẫn là mã lệnh (A00x) vì tồn và phiếu xuất đều khoá theo lệnh; một đơn hàng
-  // tách nhiều lệnh (lô SX SLL, lệnh bù) thì dòng phụ có mã lệnh để phân biệt.
+  const watched = useWatch({ control: form.control, name: 'lines' })
+  const selectedKeys = (watched ?? []).map((line) => line?.orderCode ?? '').join('\u0001')
+
+  // Gộp các lệnh cùng đơn hàng DH… (đơn gốc, lô SX SLL, lệnh bù): chọn một lần là xuất cả đơn.
+  const groups = useMemo(() => {
+    const map = new Map<string, GroupInfo>()
+    for (const [orderCode, info] of available) {
+      const key = shipmentGroupKey(info.intakeCode, orderCode)
+      const member = {
+        orderCode,
+        remaining: Math.max(0, info.remaining),
+        netWeightPerUnit: info.netWeightPerUnit,
+        unitCost: info.unitCost,
+      }
+      const hit = map.get(key)
+      if (hit) {
+        hit.members.push(member)
+        hit.remaining += member.remaining
+      } else {
+        map.set(key, { key, label: pickLabel(info, orderCode), info, members: [member], remaining: member.remaining })
+      }
+    }
+    // Mô tả / nhãn của dòng lấy theo lệnh mã nhỏ nhất (đơn gốc).
+    for (const group of map.values()) {
+      group.members.sort((a, b) => compareOrderCode(a.orderCode, b.orderCode))
+      const first = group.members[0].orderCode
+      group.info = available.get(first) ?? group.info
+      group.label = pickLabel(group.info, first)
+    }
+    return map
+  }, [available])
+
+  // Xuất theo tồn kho thành phẩm: chỉ liệt kê đơn hàng còn tồn (cộng cả hàng đang nằm trên chính
+  // phiếu khi sửa), mỗi đơn hàng một lựa chọn.
   const orderOptions = useMemo(() => {
-    const items = Array.from(available.entries())
-      .filter(([, info]) => info.remaining > 0)
-      .map(([orderCode, info]) => ({
-        id: orderCode,
-        name: pickLabel(info, orderCode),
+    const items = Array.from(groups.values())
+      .filter((group) => group.remaining > 0)
+      .map((group) => ({
+        id: group.key,
+        name: group.label,
         secondary: [
-          pickLabel(info, orderCode) !== orderCode ? orderCode : null,
-          info.description,
-          info.sizeLabel ? `size ${info.sizeLabel}` : null,
-          `còn ${info.remaining}${info.qtyUnit ? ` ${info.qtyUnit}` : ''}`,
+          group.members.length > 1
+            ? `gộp ${group.members.length} lệnh`
+            : group.label !== group.members[0].orderCode
+              ? group.members[0].orderCode
+              : null,
+          group.info.description,
+          group.info.sizeLabel ? `size ${group.info.sizeLabel}` : null,
+          `còn ${group.remaining}${group.info.qtyUnit ? ` ${group.info.qtyUnit}` : ''}`,
         ]
           .filter(Boolean)
           .join(' · '),
       }))
-    // Đơn đang chọn sẵn mà hết tồn vẫn phải hiện để không mất nhãn trên ô.
+    // Dòng đang chọn sẵn mà hết tồn vẫn phải hiện để không mất nhãn trên ô.
     const seen = new Set(items.map((item) => item.id))
-    for (const code of [...initialCodes].reverse()) {
-      if (seen.has(code)) continue
-      items.unshift({ id: code, name: pickLabel(available.get(code), code), secondary: 'hết tồn' })
+    for (const key of selectedKeys.split('\u0001').reverse()) {
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      items.unshift({ id: key, name: groups.get(key)?.label ?? key, secondary: 'hết tồn' })
     }
     return items
-  }, [available, initialCodes])
+  }, [groups, selectedKeys])
 
-  function applyOrder(index: number, code: string) {
-    const info = available.get(code)
-    form.setValue(`lines.${index}.qty`, String(info && info.remaining >= 1 ? info.remaining : 1), {
+  function applyOrder(index: number, key: string) {
+    const group = groups.get(key)
+    form.setValue(`lines.${index}.qty`, String(group && group.remaining >= 1 ? group.remaining : 1), {
       shouldDirty: true,
     })
-    form.setValue(`lines.${index}.note`, info?.description ?? '', {
+    form.setValue(`lines.${index}.note`, group?.info.description ?? '', {
       shouldDirty: true,
     })
-    form.setValue(`lines.${index}.customerCode`, info?.customerCode ?? '', { shouldDirty: true })
+    form.setValue(`lines.${index}.customerCode`, group?.info.customerCode ?? '', { shouldDirty: true })
   }
-
-  const watched = useWatch({ control: form.control, name: 'lines' })
 
   /** Người nhận hàng = người đặt các đơn đang chọn (không lặp). */
   const receiverName = Array.from(
-    new Set((watched ?? []).map((line) => (line.orderCode ? available.get(line.orderCode)?.placedBy : null)).filter(Boolean)),
+    new Set((watched ?? []).map((line) => (line.orderCode ? groups.get(line.orderCode)?.info.placedBy : null)).filter(Boolean)),
   ).join(', ')
 
   // Phiếu mới: Khách hàng chưa chọn thì điền theo đơn đầu tiên đoán được (VPC / VCB…); người lập đổi được.
   const suggestedCustomer = (watched ?? [])
-    .map((line) => (line.orderCode ? available.get(line.orderCode)?.customerSource : null))
+    .map((line) => (line.orderCode ? groups.get(line.orderCode)?.info.customerSource : null))
     .find(Boolean)
   useEffect(() => {
     if (!open || shipment || !suggestedCustomer || form.getValues('customerName')) return
     form.setValue('customerName', suggestedCustomer, { shouldDirty: true })
   }, [open, shipment, suggestedCustomer, form])
-  /** TL hệ thống tự tính (chỉ); null = đơn chưa có TL QC cân nào, người lập nhập tay. */
-  const autoWeight = (line: LineValues | undefined) =>
-    line?.orderCode ? gramOf(available.get(line.orderCode)?.netWeightPerUnit, Number(line.qty) || 0) : null
-  const invoiceOf = (line: LineValues) => ({
-    weightGram: autoWeight(line) ?? line.weightGram,
-    materialUnitPrice: line.materialUnitPrice,
-    laborAmount: line.laborAmount,
-    stoneAmount: line.stoneAmount,
-    otherAmount: line.otherAmount,
-  })
+  // Sửa phiếu: lệnh đang có trên phiếu được lấy trước, để lưu lại không đổi sang lệnh khác.
+  const onShipment = useMemo(() => new Set((shipment?.lines ?? []).map((line) => line.orderCode)), [shipment])
+  /**
+   * Phần SL lấy từ từng lệnh của dòng (lệnh mã nhỏ trước). Nhiều dòng cùng đơn hàng thì dòng sau
+   * lấy phần tồn còn lại sau dòng trước.
+   */
+  const partsByLine = useMemo(() => {
+    const used = new Map<string, number>()
+    return (watched ?? []).map((line) => {
+      const group = line?.orderCode ? groups.get(line.orderCode) : undefined
+      if (!group) return []
+      const members = group.members.map((member) => ({
+        ...member,
+        remaining: member.remaining - (used.get(member.orderCode) ?? 0),
+      }))
+      const { parts } = allocateGroup(members, Number(line.qty) || 0, onShipment)
+      for (const part of parts) used.set(part.orderCode, (used.get(part.orderCode) ?? 0) + part.qty)
+      return parts
+    })
+  }, [watched, groups, onShipment])
+  /** TL hệ thống tự tính + SL còn phải nhập TL tay (lệnh chưa có TL QC cân). */
+  const weightOf = (index: number) => groupAutoWeight(partsByLine[index] ?? [])
+  const invoiceOf = (line: LineValues, index: number) => {
+    const { auto, manualQty } = weightOf(index)
+    const weightGram =
+      manualQty === 0
+        ? auto == null
+          ? ''
+          : String(auto)
+        : line.weightGram === ''
+          ? ''
+          : String(Math.round(((auto ?? 0) + Number(line.weightGram)) * 100) / 100)
+    return {
+      weightGram,
+      materialUnitPrice: line.materialUnitPrice,
+      laborAmount: line.laborAmount,
+      stoneAmount: line.stoneAmount,
+      otherAmount: line.otherAmount,
+    }
+  }
+  const costOf = (index: number) =>
+    (partsByLine[index] ?? []).reduce((sum, part) => sum + part.qty * Number(part.unitCost), 0)
   const totals = (watched ?? []).reduce(
-    (acc, line) => {
-      const qty = Number(line.qty) || 0
-      const cost = Number(available.get(line.orderCode)?.unitCost ?? 0)
-      return {
-        qty: acc.qty + qty,
-        amount: acc.amount + invoiceAmount(invoiceOf(line)),
-        cost: acc.cost + qty * cost,
-      }
-    },
+    (acc, line, index) => ({
+      qty: acc.qty + (Number(line.qty) || 0),
+      amount: acc.amount + invoiceAmount(invoiceOf(line, index)),
+      cost: acc.cost + costOf(index),
+    }),
     { qty: 0, amount: 0, cost: 0 },
   )
   /** Dòng nào còn trống khoản nào — để báo đúng tên ô và tô viền ô đó. */
-  const missingByLine = (watched ?? []).map((line) => (line.orderCode ? missingInvoiceFields(invoiceOf(line)) : []))
+  const missingByLine = (watched ?? []).map((line, index) =>
+    line.orderCode ? missingInvoiceFields(invoiceOf(line, index)) : [],
+  )
   const incompleteLines = (watched ?? []).flatMap((line, index) =>
     missingByLine[index].length ? [{ index, orderCode: line.orderCode, missing: missingByLine[index] }] : [],
   )
 
-  // Nhiều dòng cùng một đơn thì cộng dồn SL để so với tồn.
+  // Nhiều dòng cùng một đơn hàng thì cộng dồn SL để so với tồn của cả đơn.
   const overStock = Array.from(
     (watched ?? []).reduce((map, line) => {
       if (line.orderCode) map.set(line.orderCode, (map.get(line.orderCode) ?? 0) + (Number(line.qty) || 0))
       return map
     }, new Map<string, number>()),
-  ).filter(([code, qty]) => qty > (available.get(code)?.remaining ?? 0))
+  ).filter(([key, qty]) => qty > (groups.get(key)?.remaining ?? 0))
 
   function submit(values: FormValues) {
     if (overStock.length) return
@@ -358,17 +419,23 @@ export function ShipmentFormDialog({
       customerName: values.customerName,
       paymentMethod: values.paymentMethod.trim() || undefined,
       note: values.note.trim() || undefined,
-      lines: values.lines.map((line) => ({
-        orderCode: line.orderCode,
-        qty: Number(line.qty),
-        weightGram: autoWeight(line) ? undefined : line.weightGram || undefined,
-        materialUnitPrice: line.materialUnitPrice || undefined,
-        laborAmount: line.laborAmount || undefined,
-        stoneAmount: line.stoneAmount || undefined,
-        otherAmount: line.otherAmount || undefined,
-        note: line.note.trim() || undefined,
-        customerCode: line.customerCode.trim() || undefined,
-      })),
+      // Mỗi dòng đơn hàng tách ra từng lệnh: SL theo thứ tự lệnh, tiền công / đá / khác chia theo SL.
+      lines: values.lines.flatMap((line, index) =>
+        expandGroupLine(
+          {
+            qty: Number(line.qty),
+            manualWeightGram: weightOf(index).manualQty > 0 ? line.weightGram : '',
+            materialUnitPrice: line.materialUnitPrice,
+            laborAmount: line.laborAmount,
+            stoneAmount: line.stoneAmount,
+            otherAmount: line.otherAmount,
+            note: line.note,
+            customerCode: line.customerCode,
+          },
+          // Phần đã chia sẵn ở trên (đúng thứ tự ưu tiên) — mỗi lệnh lấy đúng phần của nó.
+          (partsByLine[index] ?? []).map((part) => ({ ...part, remaining: part.qty })),
+        ),
+      ),
       editReason: values.editReason?.trim() || undefined,
     })
   }
@@ -397,8 +464,10 @@ export function ShipmentFormDialog({
       <Stack spacing={1}>
         {lines.fields.map((field, index) => {
           const line = watched?.[index]
-          const info = line?.orderCode ? available.get(line.orderCode) : undefined
-          const auto = autoWeight(line)
+          const group = line?.orderCode ? groups.get(line.orderCode) : undefined
+          const info = group?.info
+          const { auto, manualQty } = weightOf(index)
+          const parts = partsByLine[index] ?? []
           const missing = new Set(missingByLine[index] ?? [])
           return (
             <Paper key={field.id} variant="outlined" sx={{ p: 1.25 }}>
@@ -433,25 +502,35 @@ export function ShipmentFormDialog({
                     validate: (value) => {
                       const next = Number(value) || 0
                       if (next < 1) return 'Từ 1'
-                      if (info && next > info.remaining) return `Còn ${info.remaining}`
+                      if (group && next > group.remaining) return `Còn ${group.remaining}`
                       return true
                     },
                   }}
                 />
-                {auto ? (
+                {auto != null && manualQty === 0 ? (
                   <Tooltip title={autoWeightTitle(info?.measuredStage)}>
                     <span>
-                      <TextInput label="TL (g)" value={formatGram(auto)} readOnly />
+                      <TextInput label="TL (g)" value={formatGram(String(auto))} readOnly />
                     </span>
                   </Tooltip>
                 ) : (
-                  <FormTextField<FormValues>
-                    name={`lines.${index}.weightGram`}
-                    label="TL (g)"
-                    sx={missing.has('weightGram') ? MISSING_SX : undefined}
-                    transform={gramInput}
-                    slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-                  />
+                  <Tooltip
+                    title={
+                      auto != null
+                        ? `Tự tính ${formatGram(String(auto))} g cho phần đã có TL QC cân — nhập TL cho ${manualQty} sp còn lại`
+                        : ''
+                    }
+                  >
+                    <span>
+                      <FormTextField<FormValues>
+                        name={`lines.${index}.weightGram`}
+                        label={auto != null ? `TL tay ${manualQty} sp (g)` : 'TL (g)'}
+                        sx={missing.has('weightGram') ? MISSING_SX : undefined}
+                        transform={gramInput}
+                        slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+                      />
+                    </span>
+                  </Tooltip>
                 )}
                 {MONEY_FIELDS.map(([key, label]) => (
                   <FormMoneyField<FormValues>
@@ -491,20 +570,23 @@ export function ShipmentFormDialog({
                 />
                 <FormTextField<FormValues> name={`lines.${index}.note`} label="Ghi chú dòng" />
                 <Typography variant="body2" sx={{ textAlign: { md: 'right' } }}>
-                  Thành tiền: <b>{line ? formatMoney(String(invoiceAmount(invoiceOf(line)))) : '0'}</b>
+                  Thành tiền: <b>{line ? formatMoney(String(invoiceAmount(invoiceOf(line, index)))) : '0'}</b>
                   <Typography component="span" variant="caption" color="text.secondary">
                     {' '}
-                    · Chi phí: {info ? formatMoney(String(Math.round((Number(line?.qty) || 0) * Number(info.unitCost)))) : '—'}
+                    · Chi phí: {group ? formatMoney(String(Math.round(costOf(index)))) : '—'}
                   </Typography>
                 </Typography>
               </Box>
-              {info ? (
+              {group && info ? (
                 <Typography variant="caption" color="text.secondary">
                   {[
                     info.description,
                     info.sizeLabel ? `size ${info.sizeLabel}` : null,
                     info.mainMaterial,
-                    `còn ${info.remaining}${info.qtyUnit ? ` ${info.qtyUnit}` : ''} trong kho`,
+                    `còn ${group.remaining}${info.qtyUnit ? ` ${info.qtyUnit}` : ''} trong kho`,
+                    group.members.length > 1
+                      ? `xuất từ ${parts.length ? parts.map((part) => `${part.orderCode} (${part.qty})`).join(', ') : '—'}`
+                      : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -549,16 +631,16 @@ export function ShipmentFormDialog({
         <Alert severity="info" sx={{ py: 0 }}>
           {incompleteLines.map(({ index, orderCode, missing }) => (
             <div key={index}>
-              Dòng {index + 1} ({pickLabel(available.get(orderCode), orderCode)}) còn trống: <b>{missing.map((key) => INVOICE_FIELD_LABELS[key]).join(', ')}</b>
+              Dòng {index + 1} ({groups.get(orderCode)?.label ?? orderCode}) còn trống: <b>{missing.map((key) => INVOICE_FIELD_LABELS[key]).join(', ')}</b>
             </div>
           ))}
           Vẫn lưu được nhưng chưa in được. Khoản không có thì nhập 0.
         </Alert>
       ) : null}
 
-      {overStock.map(([code, qty]) => (
-        <Alert key={code} severity="error" sx={{ py: 0 }}>
-          Đơn {pickLabel(available.get(code), code)} xuất tổng {qty} nhưng chỉ còn {available.get(code)?.remaining ?? 0} trong kho.
+      {overStock.map(([key, qty]) => (
+        <Alert key={key} severity="error" sx={{ py: 0 }}>
+          Đơn {groups.get(key)?.label ?? key} xuất tổng {qty} nhưng chỉ còn {groups.get(key)?.remaining ?? 0} trong kho.
         </Alert>
       ))}
 
@@ -579,4 +661,72 @@ function autoWeightTitle(stage: StageCode | null | undefined) {
   return stage === 'FILING'
     ? `Đơn không qua Xi — TL QC cân ở ${label} × 1,095 (chưa gắn đá nên không trừ đá)`
     : `Đơn không qua Xi — (TL QC cân ở ${label} − TL đá) × 1,095`
+}
+
+/** Đơn chọn sẵn ở tab Tồn (mã lệnh) → một dòng mỗi đơn hàng, SL = tổng tồn các lệnh đã tick. */
+function initialLines(codes: string[], stock: FinishedGoodsStockRow[]): LineValues[] {
+  const out: LineValues[] = []
+  const byKey = new Map<string, LineValues>()
+  for (const code of codes) {
+    const row = stock.find((item) => item.orderCode === code)
+    const key = shipmentGroupKey(row?.intakeCode, code)
+    const qty = row && row.remainingQty >= 1 ? row.remainingQty : 0
+    const hit = byKey.get(key)
+    if (hit) {
+      hit.qty = String(Number(hit.qty) + qty)
+      continue
+    }
+    const line: LineValues = {
+      ...EMPTY_LINE,
+      orderCode: key,
+      qty: String(qty || 1),
+      note: row?.description ?? '',
+      customerCode: row?.customerCode ?? '',
+    }
+    byKey.set(key, line)
+    out.push(line)
+  }
+  return out
+}
+
+/**
+ * Sửa phiếu: gộp dòng các lệnh cùng đơn hàng + cùng đơn giá NL + mã của khách về một dòng (cộng
+ * SL, tiền). TL tay chỉ cộng phần của lệnh chưa có TL tự tính.
+ */
+function groupedShipmentLines(shipment: ShipmentDetail): LineValues[] {
+  const out: LineValues[] = []
+  const byKey = new Map<string, LineValues>()
+  const sum = (a: string, b: string | null) =>
+    b == null ? a : a === '' ? moneyInput(b) : String(Number(a) + Math.round(Number(b)))
+  for (const line of shipment.lines) {
+    const key = shipmentGroupKey(line.intakeCode, line.orderCode)
+    const manual = line.netWeightPerUnit == null ? (line.weightGram ?? '') : ''
+    const mergeKey = [key, line.materialUnitPrice ?? '', line.customerCode ?? ''].join('\u0001')
+    const hit = byKey.get(mergeKey)
+    if (!hit) {
+      const row: LineValues = {
+        orderCode: key,
+        qty: String(line.qty),
+        weightGram: manual,
+        materialUnitPrice: moneyInput(line.materialUnitPrice),
+        laborAmount: moneyInput(line.laborAmount),
+        stoneAmount: moneyInput(line.stoneAmount),
+        otherAmount: moneyInput(line.otherAmount),
+        note: line.note ?? '',
+        customerCode: line.customerCode ?? '',
+      }
+      byKey.set(mergeKey, row)
+      out.push(row)
+      continue
+    }
+    hit.qty = String(Number(hit.qty) + line.qty)
+    if (manual !== '') {
+      hit.weightGram = String(Math.round((Number(hit.weightGram || 0) + Number(manual)) * 100) / 100)
+    }
+    hit.laborAmount = sum(hit.laborAmount, line.laborAmount)
+    hit.stoneAmount = sum(hit.stoneAmount, line.stoneAmount)
+    hit.otherAmount = sum(hit.otherAmount, line.otherAmount)
+    if (!hit.note && line.note) hit.note = line.note
+  }
+  return out
 }
