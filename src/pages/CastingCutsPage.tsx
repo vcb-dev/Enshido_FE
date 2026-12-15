@@ -36,6 +36,7 @@ import { CastingSlipViewDialog, SlipStatusChip } from './CastingOrdersPage'
 
 import {
   canCutCastingSlip,
+  canReportCastFail,
   cutProductionOrderCodes,
   getCastingSlipCutBlockedReason,
   productionBatchPrintUrl,
@@ -204,6 +205,17 @@ export function CastingCutsPage() {
               Lỗi đúc
             </Button>
           </>
+        ) : null}
+        {row.status === 'DONE' && canConfirm && canReportCastFail(row) ? (
+          <Button
+            size="small"
+            variant="outlined"
+            color="error"
+            disabled={rejectingId === row.id}
+            onClick={() => askRejectCast(row)}
+          >
+            Lỗi đúc
+          </Button>
         ) : null}
         {canConfirm && cutProductionOrderCodes([row]).length ? (
           <Button

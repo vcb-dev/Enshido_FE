@@ -24,6 +24,15 @@ export function getCastingSlipCutBlockedReason(slip: CastingSlip): string | null
   return null
 }
 
+/**
+ * Thủ kho còn báo lỗi đúc được: phiếu chờ xác nhận, hoặc đã xác nhận Đúc xong mà chưa cắt cây
+ * (2026-12-05 — xác nhận rồi mới thấy hỏng, vd đơn 1 sp hỏng cả đơn thì ô SL lỗi đúc lúc cắt cây
+ * không ghi được).
+ */
+export function canReportCastFail(slip: CastingSlip) {
+  return slip.status === 'PENDING_CONFIRMATION' || canCutCastingSlip(slip)
+}
+
 function asProductionStatus(value: string | null | undefined): ProductionStatus | null {
   if (!value) return null
   if (value === 'WAIT_COOLING') return 'WAIT_FILING'

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CastingSlip } from '../api/castingSlips'
 import {
   canCutCastingSlip,
+  canReportCastFail,
   cutProductionOrderCodes,
   getCastingSlipCutBlockedReason,
   hasCastingSlipCutData,
@@ -72,5 +73,18 @@ describe('in phiếu SX sau cắt cây', () => {
 
   it('dựng link in nhiều lệnh', () => {
     expect(productionBatchPrintUrl(['DH001', 'DH 2'])).toBe('/orders/print-batch?codes=DH001,DH%202')
+  })
+})
+
+describe('báo lỗi đúc được tới trước khi cắt cây', () => {
+  it('phiếu chờ xác nhận và phiếu Đúc xong chưa cắt cây báo lỗi được', () => {
+    expect(canReportCastFail(slip({ status: 'PENDING_CONFIRMATION' }))).toBe(true)
+    expect(canReportCastFail(slip())).toBe(true)
+  })
+
+  it('đã cắt cây, đang đúc hoặc đã lỗi đúc thì không báo lỗi nữa', () => {
+    expect(canReportCastFail(slip({ restWeightGram: '0' }))).toBe(false)
+    expect(canReportCastFail(slip({ status: 'CASTING' }))).toBe(false)
+    expect(canReportCastFail(slip({ status: 'CAST_FAILED' }))).toBe(false)
   })
 })

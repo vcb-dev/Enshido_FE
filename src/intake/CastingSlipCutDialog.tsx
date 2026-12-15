@@ -386,9 +386,11 @@ export function CastingSlipsCutDialog({
                                 ) ?? 0)
                               return Number.isInteger(qty) && qty > 0 && qty <= max
                                 ? true
-                                : max < order.qty
-                                  ? `Số phôi đạt + SL lỗi đúc tối đa ${order.qty} — nhập từ 1 đến ${max}`
-                                  : `Nhập số phôi nguyên từ 1 đến ${order.qty}`
+                                : max < 1
+                                  ? 'Hỏng cả đơn: đóng form, bấm Lỗi đúc trên phiếu và tick đơn này'
+                                  : max < order.qty
+                                    ? `Số phôi đạt + SL lỗi đúc tối đa ${order.qty} — nhập từ 1 đến ${max}`
+                                    : `Nhập số phôi nguyên từ 1 đến ${order.qty}`
                             },
                           }}
                         />
@@ -404,7 +406,7 @@ export function CastingSlipsCutDialog({
                               const count = defectCount(String(value ?? ''))
                               return count != null && count < order.qty
                                 ? true
-                                : `Nhập số nguyên từ 0 đến ${order.qty - 1} (hỏng cả đơn thì báo Lỗi đúc cả phiếu)`
+                                : `Nhập số nguyên từ 0 đến ${order.qty - 1} — hỏng cả đơn thì đóng form, bấm Lỗi đúc trên phiếu và tick đơn này`
                             },
                           }}
                         />
