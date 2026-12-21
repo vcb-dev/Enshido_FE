@@ -15,14 +15,16 @@ import { StageBoard } from '../dashboard/StageBoard'
 import { WatchTicketsTable } from '../dashboard/WatchTicketsTable'
 import { BrokenStonePanel } from '../dashboard/BrokenStonePanel'
 import { WorkerPerformancePanel } from '../dashboard/WorkerPerformancePanel'
+import { ShippedOrdersPanel } from '../dashboard/ShippedOrdersPanel'
 import { LIVE_REFRESH_MS, liveRefresh } from '../hooks/liveRefresh'
 
-type DashboardTab = 'overview' | 'workers' | 'broken-stones'
+type DashboardTab = 'overview' | 'workers' | 'broken-stones' | 'shipped'
 
 const TAB_SUBTITLE: Record<DashboardTab, string> = {
   overview: 'Tiến độ · Công đoạn · Chất lượng · Vật tư',
   workers: 'Số đơn / sản phẩm mỗi thợ làm xong ở từng khâu',
   'broken-stones': 'Đá thợ làm vỡ ở Vào đá theo thợ / tháng',
+  shipped: 'Đơn hàng xưởng đã xuất theo thời gian chọn',
 }
 
 export function DashboardPage() {
@@ -31,7 +33,7 @@ export function DashboardPage() {
   const allowed = Boolean(user && can(user, Permission.SCREEN_DASHBOARD) && !isWorkerOnly(user))
   const tabParam = searchParams.get('tab')
   const tab: DashboardTab =
-    tabParam === 'workers' || tabParam === 'broken-stones' ? tabParam : 'overview'
+    tabParam === 'workers' || tabParam === 'broken-stones' || tabParam === 'shipped' ? tabParam : 'overview'
   const [period, setPeriod] = useState(defaultPeriod)
   const overview = useQuery({
     queryKey: ['production-orders', 'overview', period.from, period.to, period.groupBy],
@@ -90,12 +92,15 @@ export function DashboardPage() {
         <Tab value="overview" label="Tổng quan" sx={{ minHeight: 40 }} />
         <Tab value="workers" label="Hiệu suất thợ" sx={{ minHeight: 40 }} />
         <Tab value="broken-stones" label="Đá vỡ" sx={{ minHeight: 40 }} />
+        <Tab value="shipped" label="Đơn hàng xuất" sx={{ minHeight: 40 }} />
       </Tabs>
 
       {tab === 'workers' ? (
         <WorkerPerformancePanel />
       ) : tab === 'broken-stones' ? (
         <BrokenStonePanel />
+      ) : tab === 'shipped' ? (
+        <ShippedOrdersPanel />
       ) : (
         <>
           <OverviewPeriodBar

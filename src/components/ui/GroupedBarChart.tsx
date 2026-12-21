@@ -156,29 +156,38 @@ export function GroupedBarChart({
                     flex: 1,
                     minWidth: 0,
                     display: 'flex',
-                    alignItems: 'flex-end',
                     justifyContent: 'center',
-                    gap: '2px',
-                    px: '12%',
                     '&:hover': { bgcolor: 'rgba(11,11,11,0.04)' },
                   }}
                 >
-                  {series.map((s) => {
-                    const value = bucket.values[s.key] ?? 0
-                    return (
-                      <Box
-                        key={s.key}
-                        sx={{
-                          flex: 1,
-                          maxWidth: 24,
-                          height: `${(value / max) * 100}%`,
-                          minHeight: value > 0 ? 2 : 0,
-                          bgcolor: s.color,
-                          borderRadius: '4px 4px 0 0',
-                        }}
-                      />
-                    )
-                  })}
+                  {/* Lề hai bên bằng bề rộng (76%) thay vì `px: '12%'`: padding % tính theo cả hàng
+                      cột chứ không theo một mốc, nhiều mốc là lề ăn hết chỗ, cột rộng 0. */}
+                  <Box
+                    sx={{
+                      width: '76%',
+                      display: 'flex',
+                      alignItems: 'flex-end',
+                      justifyContent: 'center',
+                      gap: '2px',
+                    }}
+                  >
+                    {series.map((s) => {
+                      const value = bucket.values[s.key] ?? 0
+                      return (
+                        <Box
+                          key={s.key}
+                          sx={{
+                            flex: 1,
+                            maxWidth: 24,
+                            height: `${(value / max) * 100}%`,
+                            minHeight: value > 0 ? 2 : 0,
+                            bgcolor: s.color,
+                            borderRadius: '4px 4px 0 0',
+                          }}
+                        />
+                      )
+                    })}
+                  </Box>
                 </Box>
               </Tooltip>
             ))}
