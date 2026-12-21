@@ -1659,3 +1659,30 @@ export function getWorkerPerformanceApi(params: { from: string; to: string }) {
   const query = new URLSearchParams(params)
   return apiFetch<WorkerPerformance>(`${BASE}/worker-performance?${query.toString()}`)
 }
+
+/** Tab Đơn hàng xuất: đơn xưởng đã xuất trong kỳ — mỗi phiếu xuất một dòng mỗi đơn hàng DH…. */
+export type ShippedOrdersReport = {
+  from: string
+  to: string
+  items: Array<{
+    key: string
+    shipmentCode: string
+    shippedAt: string
+    customerName: string
+    pendingApproval: boolean
+    intakeCode: string | null
+    orderCodes: string[]
+    sxCodes: string[]
+    productNames: string[]
+    sizeLabels: string[]
+    placedBy: string | null
+    qty: number
+    weightGram: string | null
+    weightMissing: boolean
+  }>
+}
+
+export function getShippedOrdersApi(params: { from: string; to: string }) {
+  const query = new URLSearchParams(params)
+  return apiFetch<ShippedOrdersReport>(`${BASE}/shipped-orders?${query.toString()}`)
+}
