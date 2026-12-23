@@ -47,6 +47,7 @@ const FIELD_LABEL: Record<string, string> = {
   goodQty: 'Hàng đạt (sp)',
   goodWeight: 'TL hàng đạt (g)',
   defectQty: 'Hàng lỗi (sp)',
+  defectType: 'Loại lỗi',
   scrapS999Weight: 'S999 thừa (g)',
   scrapRecoveredWeight: 'Bạc thu hồi thừa (g)',
   stoneOnWax: 'Vào đá trên sáp',
@@ -71,7 +72,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 function formatObject(value: unknown) {
   const record = asRecord(value)
   return Object.entries(record)
-    .filter(([, v]) => v != null)
+    .filter(([k, v]) => v != null && k !== 'defectTypeId')
     .map(([k, v]) => `${FIELD_LABEL[k] ?? k} ${fieldValue(k, v)}`)
     .join(' · ')
 }

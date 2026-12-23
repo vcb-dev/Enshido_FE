@@ -158,6 +158,7 @@ export type ConfirmCastingSlipPayload = {
     weightGram: number
     /** Số sp đúc hỏng — BE tạo lệnh bù đi lại từ bước sáp, SL đơn gốc giảm tương ứng. */
     defectQty?: number
+    defectTypeId?: string
     defectNote?: string
     images: CastingSlipImage[]
   }>
@@ -410,6 +411,8 @@ export type RejectCastingSlipPayload = {
   restS925Gram?: number
   restRecoveredGram?: number
   restImages?: CastingSlipImage[]
+  /** Loại lỗi chung cho các đơn hỏng. */
+  defectTypeId?: string
   note?: string
 }
 

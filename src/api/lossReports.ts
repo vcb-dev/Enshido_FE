@@ -99,6 +99,63 @@ export function getWeeklyLossApi(params: { from: string; to: string; metal: Loss
   return apiFetch<WeeklyLossReport>(`${BASE}/weekly?${query.toString()}`)
 }
 
+/** Sản lượng + hao hụt bạc của thợ trong tháng, mỗi thợ × khâu một dòng. Khâu không cân thì hao null. */
+export type WorkerOutput = {
+  month: string
+  rows: {
+    workerKey: string
+    workerName: string
+    stage: LossStage
+    qty: number
+    orderIds: string[]
+    lossGram: string | null
+    productGram: string
+    lossPercent: string | null
+    limitPercent: string | null
+  }[]
+}
+
+/** `month` dạng YYYY-MM. */
+export function getWorkerOutputApi(month: string) {
+  return apiFetch<WorkerOutput>(`${BASE}/worker-output?${new URLSearchParams({ month }).toString()}`)
+}
+
+/**
+ * Từng lượt của tháng: `outputs` cộng ra sản lượng (lúc QC nhận lại), `losses` cộng ra hao hụt (lúc thủ
+ * kho xác nhận) — hai mốc khác nhau nên không ghép dòng.
+ */
+export type WorkerOutputDetail = {
+  month: string
+  outputs: {
+    workerKey: string
+    workerName: string
+    stage: LossStage
+    orderId: string
+    code: string
+    isTicket: boolean
+    orderCode: string | null
+    productName: string
+    qty: number
+    day: string
+  }[]
+  losses: {
+    workerKey: string
+    workerName: string
+    stage: LossStage
+    /** Mã phiếu thợ, khâu Đúc thì mã phiếu đúc. */
+    code: string
+    day: string
+    qty: number
+    inGram: string
+    productGram: string
+    lossGram: string
+  }[]
+}
+
+export function getWorkerOutputDetailApi(month: string) {
+  return apiFetch<WorkerOutputDetail>(`${BASE}/worker-output/detail?${new URLSearchParams({ month }).toString()}`)
+}
+
 export type LossLimit = {
   stage: LossStage
   metal: LossMetal

@@ -409,36 +409,31 @@ export function CardGroupSkeleton({ count = 2, media = false }: { count?: number
   )
 }
 
-/** Trang tổng quan: tiêu đề + 4 ô số + lưới công đoạn + biểu đồ / vật tư + bảng phiếu. */
+/** Trang tổng quan: tiêu đề + việc cần quyết định + đơn xuất + 5 thẻ số + công đoạn + hai biểu đồ. */
 export function DashboardSkeleton() {
   return (
     <Stack spacing={2}>
       <PageHeaderSkeleton />
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 1.5,
-          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' },
-        }}
-      >
-        {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} variant="rounded" height={120} />
-        ))}
-      </Box>
-      <Skeleton variant="rounded" height={300} />
+      <Skeleton variant="rounded" height={132} />
+      <Skeleton variant="rounded" height={560} />
       <Box
         sx={{
           display: 'grid',
           gap: 2,
-          gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 2fr) minmax(0, 1fr)' },
+          gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(5, minmax(0, 1fr))' },
         }}
       >
-        <Skeleton variant="rounded" height={300} />
-        <Skeleton variant="rounded" height={300} />
+        {Array.from({ length: 5 }, (_, index) => (
+          <Skeleton key={index} variant="rounded" height={112} />
+        ))}
       </Box>
-      <Paper sx={{ p: 2 }}>
-        <TableRowsSkeleton rows={5} columns={7} />
-      </Paper>
+      <Skeleton variant="rounded" height={260} />
+      <Box
+        sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' } }}
+      >
+        <Skeleton variant="rounded" height={290} />
+        <Skeleton variant="rounded" height={290} />
+      </Box>
     </Stack>
   )
 }

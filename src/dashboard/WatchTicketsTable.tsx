@@ -15,16 +15,17 @@ import { Link as RouterLink } from 'react-router-dom'
 import { SelectInput } from '../components/ui'
 import { useIsMobile } from '../hooks/useBreakpoint'
 import type { OverviewTicket, ProductionOverview } from '../api/productionOrders'
+import { matchTicket, OVERDUE_ALERT_DAYS, type TicketFilter } from './overviewMetrics'
 import { dayLabel, fmt, OverviewCard } from './overviewShared'
-
-type Filter = 'all' | 'overdue' | 'dueToday'
 
 const PAGE_SIZES = [10, 20, 50]
 
-const FILTER_OPTIONS: { value: Filter; label: string }[] = [
+const FILTER_OPTIONS: { value: TicketFilter; label: string }[] = [
   { value: 'all', label: 'Tất cả phiếu' },
   { value: 'overdue', label: 'Quá hạn' },
+  { value: 'overdue7', label: `Quá hạn hơn ${OVERDUE_ALERT_DAYS} ngày` },
   { value: 'dueToday', label: 'Đến hạn hôm nay' },
+  { value: 'dueSoon', label: 'Sắp đến hạn' },
 ]
 
 function ticketHref(ticket: OverviewTicket) {
@@ -39,14 +40,19 @@ function statusChip(ticket: OverviewTicket, today: string) {
 }
 
 /** Phiếu đang trong xưởng, quá hạn lên đầu rồi tới hạn gần nhất. */
-export function WatchTicketsTable({ data }: { data: ProductionOverview }) {
+export function WatchTicketsTable({
+  data,
+  filter,
+  onFilterChange,
+}: {
+  data: ProductionOverview
+  filter: TicketFilter
+  onFilterChange: (filter: TicketFilter) => void
+}) {
   const isMobile = useIsMobile()
-  const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0])
-  const rows = data.tickets.filter((ticket) =>
-    filter === 'overdue' ? ticket.overdue : filter === 'dueToday' ? ticket.dueDate === data.today : true,
-  )
+  const rows = data.tickets.filter((ticket) => matchTicket(ticket, filter, data.today, data.debts.dueSoonDays))
   // Số liệu tự làm mới có thể làm danh sách ngắn lại — giữ trang trong phạm vi.
   const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)
@@ -64,7 +70,7 @@ export function WatchTicketsTable({ data }: { data: ProductionOverview }) {
           options={FILTER_OPTIONS}
           value={filter}
           onChange={(value) => {
-            setFilter(value || 'all')
+            onFilterChange(value || 'all')
             setPage(0)
           }}
           sx={{ minWidth: 180 }}

@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import { Box, Stack, Tooltip, Typography } from '@mui/material'
 
 export type ChartSeries = { key: string; label: string; color: string }
@@ -15,6 +16,9 @@ export type ChartBucket = {
 
 const GRID = '#e1e0d9'
 const AXIS = '#c3c2b7'
+
+/** Quá ngần này mốc thì số trên đầu cột chồng nhau. */
+const MAX_VALUE_LABELS = 14
 
 const fmt = (value: number) => value.toLocaleString('vi-VN')
 
@@ -57,10 +61,16 @@ export function GroupedBarChart({
   buckets,
   series,
   height = 160,
+  valueSeries,
+  onSelect,
 }: {
   buckets: ChartBucket[]
   series: ChartSeries[]
   height?: number
+  /** Ghi số trên đầu cột của dãy này; nhiều mốc quá thì bỏ (đã có trục y và tooltip). */
+  valueSeries?: string
+  /** Bấm vào một mốc; `seriesKey` là cột bấm trúng, bấm vào khoảng trống của mốc thì undefined. */
+  onSelect?: (bucketKey: string, seriesKey?: string) => void
 }) {
   const max = niceMax(
     Math.max(0, ...buckets.flatMap((b) => series.map((s) => b.values[s.key] ?? 0))),
@@ -69,12 +79,13 @@ export function GroupedBarChart({
   // Nhãn trục x thưa để không chồng nhau: tối đa ~12 nhãn.
   const labelEvery = Math.ceil(buckets.length / 12)
   const hasCaption = buckets.some((b) => b.caption)
+  const showValues = valueSeries != null && buckets.length <= MAX_VALUE_LABELS
 
   return (
     <Box sx={{ display: 'flex', gap: 1 }}>
       {/* Trục y */}
       <Box
-        sx={{ position: 'relative', width: 28, height, flexShrink: 0, mt: hasCaption ? 2.5 : 0 }}
+        sx={{ position: 'relative', width: Math.max(28, fmt(max).length * 7), height, flexShrink: 0, mt: hasCaption || showValues ? 2.5 : 0 }}
       >
         {ticks.map((tick) => (
           <Typography
@@ -116,7 +127,7 @@ export function GroupedBarChart({
             ))}
           </Box>
         ) : null}
-        <Box sx={{ position: 'relative', height }}>
+        <Box sx={{ position: 'relative', height, mt: showValues && !hasCaption ? 2.5 : 0 }}>
           {ticks.map((tick) => (
             <Box
               key={tick}
@@ -148,11 +159,35 @@ export function GroupedBarChart({
                         </Typography>
                       </Stack>
                     ))}
+                    {onSelect ? (
+                      <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
+                        Bấm để xem chi tiết
+                      </Typography>
+                    ) : null}
                   </Box>
                 }
               >
                 <Box
+                  {...(onSelect
+                    ? {
+                        role: 'button',
+                        tabIndex: 0,
+                        'aria-label': `Xem chi tiết ${bucket.title}`,
+                        onClick: () => onSelect(bucket.key),
+                        onKeyDown: (event: KeyboardEvent) => {
+                          if (event.key !== 'Enter' && event.key !== ' ') return
+                          event.preventDefault()
+                          onSelect(bucket.key)
+                        },
+                      }
+                    : {})}
                   sx={{
+                    ...(onSelect
+                      ? {
+                          cursor: 'pointer',
+                          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+                        }
+                      : {}),
                     flex: 1,
                     minWidth: 0,
                     display: 'flex',
@@ -176,7 +211,16 @@ export function GroupedBarChart({
                       return (
                         <Box
                           key={s.key}
+                          onClick={
+                            onSelect
+                              ? (event) => {
+                                  event.stopPropagation()
+                                  onSelect(bucket.key, s.key)
+                                }
+                              : undefined
+                          }
                           sx={{
+                            position: 'relative',
                             flex: 1,
                             maxWidth: 24,
                             height: `${(value / max) * 100}%`,
@@ -184,7 +228,28 @@ export function GroupedBarChart({
                             bgcolor: s.color,
                             borderRadius: '4px 4px 0 0',
                           }}
-                        />
+                        >
+                          {showValues && s.key === valueSeries && value > 0 ? (
+                            <Typography
+                              component="span"
+                              variant="caption"
+                              sx={{
+                                position: 'absolute',
+                                bottom: '100%',
+                                left: '50%',
+                                transform: 'translateX(-50%)',
+                                mb: 0.25,
+                                px: 0.25,
+                                lineHeight: 1.2,
+                                fontWeight: 700,
+                                color: 'text.primary',
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
+                              {fmt(value)}
+                            </Typography>
+                          ) : null}
+                        </Box>
                       )
                     })}
                   </Box>

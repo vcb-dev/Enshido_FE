@@ -25,12 +25,14 @@ import {
   TextInput,
 } from '../components/ui'
 import { useOperatorName } from '../hooks/useOperatorName'
+import { defectNoteText } from '../api/defectTypes'
 import { metalOf, metalWord, recoveredMaterialName, singleRecoveryMetal, useMetalTypes } from '../api/metalTypes'
 import {
   HandoverMaterialsField,
   handoverLinePayload,
   type HandoverMaterialLine,
 } from './MaterialRequests'
+import { FormDefectType } from './FormDefectType'
 import { FormImageField } from './FormImageField'
 import { type StageWorker, workersForStage } from './stageWorkers'
 import { KcsImages } from './KcsImages'
@@ -388,7 +390,9 @@ type ReturnValues = {
   returnedSilverWeight: string
   /** Nguội / Vào đá / Đánh bóng / Xi: SL hàng lỗi QC tách ra. */
   defectQty: string
-  /** Lý do hàng lỗi — hiện ở cột Lỗi của phiếu. */
+  /** Loại lỗi trong Danh mục. */
+  defectTypeId: string
+  /** Ghi chú lỗi — hiện sau tên loại ở cột Lỗi của phiếu. */
   defectReason: string
   btpRecoveredWeight: string
   silverRecoveredWeight: string
@@ -457,6 +461,7 @@ export function KcsReturnDialog({
       returnedQty: '',
       returnedSilverWeight: '',
       defectQty: '',
+      defectTypeId: '',
       defectReason: '',
       btpRecoveredWeight: '',
       silverRecoveredWeight: '',
@@ -487,7 +492,8 @@ export function KcsReturnDialog({
         returnedQty: entry.returnedQty != null ? String(entry.returnedQty) : '',
         returnedSilverWeight: entry.returnedSilverWeight ?? '',
         defectQty: entry.defectQty != null ? String(entry.defectQty) : '',
-        defectReason: entry.defectReason ?? '',
+        defectTypeId: entry.defectTypeId ?? '',
+        defectReason: defectNoteText(entry),
         btpRecoveredWeight: entry.btpRecoveredWeight ?? '',
         // Đánh dấu vào đá trên sáp sau lần QC trước: số S925 cũ dồn sang ô bạc thu hồi thừa.
         silverRecoveredWeight: onWax ? '' : (entry.silverRecoveredWeight ?? ''),
@@ -509,7 +515,8 @@ export function KcsReturnDialog({
       returnedQty: flagged ? '0' : entry.handedQty != null ? String(entry.handedQty) : '',
       returnedSilverWeight: flagged ? '0' : '',
       defectQty: flagged && entry.handedQty != null ? String(entry.handedQty) : '',
-      // Khâu đã bị báo lỗi: lấy lý do lúc báo làm lý do hàng lỗi, QC sửa nếu cần.
+      defectTypeId: '',
+      // Khâu đã bị báo lỗi: lấy lý do lúc báo làm ghi chú lỗi, QC sửa nếu cần.
       defectReason: flagged ? (entry.defectNote ?? '') : '',
       btpRecoveredWeight: '',
       silverRecoveredWeight: '',
@@ -576,6 +583,7 @@ export function KcsReturnDialog({
     }
     if (next === 'ok') {
       form.setValue('btpRecoveredWeight', '')
+      form.setValue('defectTypeId', '')
       form.setValue('defectReason', '')
     }
     form.clearErrors()
@@ -767,6 +775,7 @@ export function KcsReturnDialog({
       // Lỗi toàn bộ: không có hàng đạt — bỏ qua số đạt còn sót trong form.
       ...(defectSplit && outcome === 'all' ? { returnedQty: 0, returnedSilverWeight: '0' } : {}),
       defectReason: defectSplit && !defectSection ? null : values.defectReason.trim() || null,
+      defectTypeId: defectSection ? values.defectTypeId || null : null,
       scrapS999Weight: keeperStage || stockAtQc ? values.scrapS999Weight || null : null,
       // Đơn vàng / đồng không có ô này (thu hồi một mã theo kim loại của đơn).
       scrapRecoveredWeight: (keeperStage || stockAtQc) && !gold ? values.scrapRecoveredWeight || null : null,
@@ -1120,7 +1129,7 @@ export function KcsReturnDialog({
               <Typography variant="body2" sx={{ fontWeight: 700, color: 'error.main', mb: 1 }}>
                 Hàng lỗi
               </Typography>
-              {/* Thứ tự theo thao tác thật: đếm → cân → ghi lý do. */}
+              {/* Thứ tự theo thao tác thật: đếm → cân → chọn loại lỗi. */}
               <FormRow columns={2}>
                 <FormTextField<ReturnValues>
                   name="defectQty"
@@ -1160,17 +1169,13 @@ export function KcsReturnDialog({
                   rules={silverRules('btpRecoveredWeight')}
                 />
               </FormRow>
-              <FormTextField<ReturnValues>
-                name="defectReason"
-                label="Lý do lỗi"
-                required
-                rules={{
-                  validate: (value) => (String(value ?? '').trim() ? true : 'Ghi lý do lỗi'),
-                }}
-                multiline
-                minRows={1}
-                maxRows={4}
-              />
+              <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+                <FormDefectType<ReturnValues>
+                  typeName="defectTypeId"
+                  noteName="defectReason"
+                  currentId={entry?.defectTypeId}
+                />
+              </Stack>
             </Box>
           ) : null}
           {outcome !== 'all' && shortQty != null && handedQty != null ? (

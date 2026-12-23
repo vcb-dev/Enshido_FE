@@ -20,7 +20,8 @@ import {
 } from '../api/castingSlips'
 import type { OrderImage } from '../api/productionOrders'
 import { formatQty } from '../api/inventory'
-import { CheckboxInput, DialogForm, FormQtyField, FormTextField } from '../components/ui'
+import { CheckboxInput, DialogForm, FormQtyField } from '../components/ui'
+import { FormDefectType } from '../orders/FormDefectType'
 import { FormImageField } from '../orders/FormImageField'
 import { choiceHint, MIXED_METAL_REST, toImages } from './CastingSlipCutDialog'
 
@@ -30,6 +31,7 @@ type Values = {
   restS925: string
   restRecovered: string
   restImages: OrderImage[]
+  defectTypeId: string
   note: string
 }
 
@@ -70,7 +72,7 @@ export function CastingSlipRejectDialog({
 }) {
   const [uploading, setUploading] = useState(false)
   const form = useAppForm<Values>({
-    defaultValues: { failed: [], restS925: '', restRecovered: '0', restImages: [], note: '' },
+    defaultValues: { failed: [], restS925: '', restRecovered: '0', restImages: [], defectTypeId: '', note: '' },
   })
   const watched = useWatch({ control: form.control })
   const restMaterials = useQuery({
@@ -92,6 +94,7 @@ export function CastingSlipRejectDialog({
       restS925: tree > 0 ? String(round4(tree)) : '',
       restRecovered: '0',
       restImages: [],
+      defectTypeId: '',
       note: '',
     })
     setUploading(false)
@@ -137,9 +140,9 @@ export function CastingSlipRejectDialog({
         form={form}
         onSubmit={(values) => {
           if (!values.failed.length) return
-          const note = values.note.trim() || undefined
+          const reason = { defectTypeId: values.defectTypeId || undefined, note: values.note.trim() || undefined }
           if (!isWhole(values)) {
-            onSave({ failedOrderIds: values.failed, note })
+            onSave({ failedOrderIds: values.failed, ...reason })
             return
           }
           const s925Gram = gram(values.restS925)
@@ -150,7 +153,7 @@ export function CastingSlipRejectDialog({
             restS925Gram: s925Gram,
             restRecoveredGram: recoveredGram,
             restImages: toImages(values.restImages),
-            note,
+            ...reason,
           })
         }}
       >
@@ -204,13 +207,7 @@ export function CastingSlipRejectDialog({
                   của sp hỏng cân vào phần cây còn lại lúc cắt cây, không cân lúc này.
                 </Alert>
               ) : null}
-              <FormTextField<Values>
-                name="note"
-                label="Lý do lỗi (không bắt buộc)"
-                size="small"
-                fullWidth
-                disabled={busy}
-              />
+              <FormDefectType<Values> typeName="defectTypeId" noteName="note" disabled={busy} />
               <Box sx={{ display: whole ? 'block' : 'none' }}>
                 <Stack spacing={2}>
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>

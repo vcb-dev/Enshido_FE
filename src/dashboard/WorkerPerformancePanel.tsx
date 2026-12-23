@@ -21,6 +21,7 @@ import {
 } from '../api/productionOrders'
 import { AutocompleteInput, ChartLegend, DateField, SelectInput, TableSkeleton } from '../components/ui'
 import { LIVE_REFRESH_MS, liveRefresh } from '../hooks/liveRefresh'
+import { DrillNumber } from './DrillTrigger'
 import { fmt } from './overviewShared'
 
 type Measure = 'orders' | 'qty'
@@ -238,7 +239,22 @@ export function WorkerPerformancePanel() {
                         {status.short}
                       </Typography>
                       <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                        {fmt(valueOf(totalOf(stage.key), status.key))}
+                        <DrillNumber
+                          to={
+                            valueOf(totalOf(stage.key), status.key)
+                              ? {
+                                  kind: 'performance',
+                                  from,
+                                  to,
+                                  stage: stage.key,
+                                  status: status.key,
+                                  worker: selectedRow?.workerKey,
+                                }
+                              : null
+                          }
+                        >
+                          {fmt(valueOf(totalOf(stage.key), status.key))}
+                        </DrillNumber>
                       </Box>
                     </TableCell>
                   )),
@@ -279,7 +295,22 @@ export function WorkerPerformancePanel() {
                               fontWeight: value ? 700 : 400,
                             }}
                           >
-                            {fmt(value)}
+                            <DrillNumber
+                              to={
+                                value
+                                  ? {
+                                      kind: 'performance',
+                                      from,
+                                      to,
+                                      stage: stage.key,
+                                      status: status.key,
+                                      worker: row.workerKey,
+                                    }
+                                  : null
+                              }
+                            >
+                              {fmt(value)}
+                            </DrillNumber>
                           </TableCell>
                         )
                       }),

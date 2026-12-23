@@ -1,162 +1,137 @@
 import type { ReactNode } from 'react'
-import { Box, Stack, Typography } from '@mui/material'
+import { Box, Paper, Typography } from '@mui/material'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import type { ProductionOverview } from '../api/productionOrders'
-import { changePercent } from './overviewPeriod'
-import { fmt, OVERVIEW_COLOR, percent, SplitBar } from './overviewShared'
-
-/** Thay đổi so với kỳ trước: mũi tên + màu (tăng tốt = xanh). */
-function Delta({ value, unit = '%' }: { value: number | null; unit?: string }) {
-  if (value == null) return <Box component="span">không có số kỳ trước để so</Box>
-  const color = value > 0 ? 'success.main' : value < 0 ? 'error.main' : 'text.secondary'
-  const arrow = value > 0 ? '▲' : value < 0 ? '▼' : '='
-  return (
-    <Box component="span" sx={{ color, fontWeight: 600 }}>
-      {arrow} {fmt(Math.abs(value))}
-      {unit} so với kỳ trước
-    </Box>
-  )
-}
+import type { DrillSpec } from './drill'
+import { DrillArea } from './DrillTrigger'
+import { qcRates } from './overviewMetrics'
+import { CARD_RADIUS, dayLabel, fmt, OVERVIEW_COLOR } from './overviewShared'
+import { Sparkline } from './Sparkline'
 
 /**
- * Bốn ô số đầu trang. Trong xưởng / quá hạn là số hiện tại; thành phẩm / QC đạt lần đầu tính trong kỳ
- * đang xem và so với kỳ trước.
+ * Năm thẻ số. Đạt QC tính trong kỳ đang xem, bốn thẻ còn lại là số hiện tại. "Đang trong xưởng" vẽ
+ * theo số server lưu hằng ngày nên chỉ có từ ngày bắt đầu lưu — di chuột vào thẻ để biết ngày đó.
  */
-export function OverviewKpis({ kpis }: { kpis: ProductionOverview['kpis'] }) {
-  const { inShop, finished, overdue, qcFirstPass } = kpis
-  const planPct = percent(finished.qty, finished.planQty)
-  const qcRate = qcFirstPass.total ? (qcFirstPass.passed / qcFirstPass.total) * 100 : null
-  const previousQcRate = qcFirstPass.previousTotal
-    ? (qcFirstPass.previousPassed / qcFirstPass.previousTotal) * 100
-    : null
+export function OverviewKpis({ data }: { data: ProductionOverview }) {
+  const { inShop, qcFirstPass } = data.kpis
+  const { debts, repairs } = data
+  const rate = qcFirstPass.total ? Math.round((qcFirstPass.passed / qcFirstPass.total) * 100) : null
   return (
     <Box
       sx={{
         display: 'grid',
-        gap: 1.5,
-        gridTemplateColumns: {
-          xs: '1fr',
-          sm: 'repeat(2, minmax(0, 1fr))',
-          lg: 'repeat(4, minmax(0, 1fr))',
-        },
+        gap: 2,
+        gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(5, minmax(0, 1fr))' },
+        // Năm thẻ trên lưới hai cột: thẻ cuối trải hết hàng, không để ô trống.
+        '& > :last-child': { gridColumn: { xs: 'span 2', lg: 'auto' } },
       }}
     >
-      <KpiTile
-        color={OVERVIEW_COLOR.info}
-        label="Đang trong xưởng · hiện tại"
-        value={fmt(inShop.qty)}
-        unit="sản phẩm"
-        note={`${fmt(inShop.openTickets)} phiếu công đoạn đang mở`}
-      />
-      <KpiTile
-        color={OVERVIEW_COLOR.actual}
-        label="Thành phẩm trong kỳ"
-        value={fmt(finished.qty)}
-        unit={finished.planQty ? `/ ${fmt(finished.planQty)} sp kế hoạch` : 'sản phẩm'}
+      <Kpi
+        drill={{ kind: 'debts' }}
+        label="Đơn đang nợ"
+        value={fmt(debts.count)}
+        color={debts.count ? OVERVIEW_COLOR.danger : undefined}
         note={
-          <>
-            {finished.planQty ? `Đạt ${planPct}% kế hoạch · ` : 'Không có lệnh hạn giao trong kỳ · '}
-            <Delta value={changePercent(finished.qty, finished.previousQty)} />
-            {finished.previousQty ? ` (${fmt(finished.previousQty)} sp)` : ''}
-          </>
+          debts.lateCount
+            ? `${fmt(debts.lateCount)} đơn trễ hơn ${debts.lateDays} ngày`
+            : debts.count
+              ? 'Quá hạn, chưa giao đủ'
+              : 'Không có đơn trễ hạn'
         }
-      >
-        {finished.planQty ? (
-          <SplitBar
-            parts={[
-              { value: Math.min(finished.qty, finished.planQty), color: OVERVIEW_COLOR.actual },
-              { value: Math.max(0, finished.planQty - finished.qty), color: OVERVIEW_COLOR.track },
-            ]}
+        spark={<Sparkline values={debts.trend} color={OVERVIEW_COLOR.danger} label="Số đơn nợ trong kỳ" />}
+      />
+      <Kpi
+        drill={{
+          kind: 'qc',
+          from: data.period.from,
+          to: data.period.to,
+          pfrom: data.period.previousFrom,
+          pto: data.period.previousTo,
+        }}
+        label="Đạt QC lần đầu"
+        value={rate == null ? '—' : `${rate}%`}
+        color={rate == null ? undefined : OVERVIEW_COLOR.good}
+        note={
+          qcFirstPass.total
+            ? `${fmt(qcFirstPass.passed)} / ${fmt(qcFirstPass.total)} lượt kiểm trong kỳ`
+            : 'Chưa có lượt kiểm trong kỳ'
+        }
+        spark={
+          <Sparkline
+            values={qcRates(data.trend).map((point) => point.rate)}
+            color={OVERVIEW_COLOR.good}
+            label="Tỷ lệ đạt QC lần đầu trong kỳ"
           />
-        ) : null}
-      </KpiTile>
-      <KpiTile
-        color={OVERVIEW_COLOR.danger}
-        label="Phiếu quá hạn · hiện tại"
-        value={fmt(overdue.count)}
-        valueColor={overdue.count ? 'error.main' : undefined}
-        unit="phiếu"
-        note={
-          overdue.byStage.length
-            ? overdue.byStage.map((s) => `${s.count} tại ${s.label.toLowerCase()}`).join(' · ')
-            : 'Không có phiếu trễ hạn giao'
         }
       />
-      <KpiTile
-        color={OVERVIEW_COLOR.actual}
-        label="Đạt QC lần đầu trong kỳ"
-        value={qcRate == null ? '—' : `${Math.round(qcRate)}%`}
-        note={
-          qcFirstPass.total ? (
-            <>
-              {fmt(qcFirstPass.passed)} / {fmt(qcFirstPass.total)} lượt kiểm ·{' '}
-              <Delta
-                value={previousQcRate == null || qcRate == null ? null : Math.round(qcRate - previousQcRate)}
-                unit=" điểm %"
-              />
-            </>
-          ) : (
-            'Chưa có lượt QC trong kỳ'
-          )
-        }
+      <Kpi
+        drill={{ kind: 'repairs' }}
+        label="Gia công, sửa chữa"
+        value={fmt(repairs.openSlips)}
+        note={repairs.openSlips ? `phiếu đang mở · ${fmt(repairs.openQty)} sp` : 'Không có phiếu đang mở'}
+        spark={<Sparkline values={repairs.trend} color={OVERVIEW_COLOR.actual} label="Số phiếu sửa đang mở trong kỳ" />}
       />
+      <Kpi
+        drill={{ kind: 'tickets' }}
+        label="Đang trong xưởng"
+        value={fmt(inShop.qty)}
+        note={`sản phẩm · ${fmt(inShop.openTickets)} phiếu công đoạn đang mở`}
+        hint={inShop.since ? `Đường xu hướng có số từ ${dayLabel(inShop.since)}` : undefined}
+        spark={<Sparkline values={inShop.trend} color={OVERVIEW_COLOR.actual} label="Số sản phẩm trong xưởng trong kỳ" />}
+      />
+      <Kpi label="Điểm quy đổi" value="—" note="Chưa có bảng điểm" muted />
     </Box>
   )
 }
 
-function KpiTile({
-  color,
+function Kpi({
+  drill = null,
   label,
   value,
-  valueColor,
-  unit,
+  color,
   note,
-  children,
+  hint,
+  spark,
+  muted,
 }: {
-  color: string
+  /** Danh sách mở khi bấm vào thẻ; trống = thẻ chưa có dữ liệu để xem. */
+  drill?: DrillSpec | null
   label: string
   value: string
-  valueColor?: string
-  unit?: string
-  note: ReactNode
-  children?: ReactNode
+  color?: string
+  note: string
+  /** Chú thích hiện khi di chuột vào thẻ. */
+  hint?: string
+  spark?: ReactNode
+  muted?: boolean
 }) {
   return (
-    <Box
-      sx={{
-        minWidth: 0,
-        bgcolor: 'background.paper',
-        border: '1px solid',
-        borderColor: 'divider',
-        borderLeft: `4px solid ${color}`,
-        borderRadius: 1,
-        px: 2,
-        py: 1.5,
-      }}
-    >
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{ textTransform: 'uppercase', letterSpacing: 0.4, fontWeight: 600 }}
-      >
-        {label}
-      </Typography>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', flexWrap: 'wrap', mt: 0.25 }}>
-        <Typography
-          variant="h4"
-          sx={{ fontWeight: 700, color: valueColor, fontVariantNumeric: 'tabular-nums' }}
-        >
-          {value}
-        </Typography>
-        {unit ? (
+    <Paper sx={{ minWidth: 0, borderRadius: CARD_RADIUS }}>
+      <DrillArea to={drill} title={hint} sx={{ px: 2, py: 1.75, height: '100%', borderRadius: CARD_RADIUS }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 }}>
           <Typography variant="body2" color="text.secondary">
-            {unit}
+            {label}
           </Typography>
-        ) : null}
-      </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-        {note}
-      </Typography>
-      {children ? <Box sx={{ mt: 1 }}>{children}</Box> : null}
-    </Box>
+          {drill ? <ChevronRightIcon fontSize="small" sx={{ color: 'text.disabled', flexShrink: 0, mr: -0.5 }} /> : null}
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, minHeight: 40 }}>
+          <Typography
+            sx={{
+              fontSize: '1.75rem',
+              lineHeight: 1.3,
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+              color: muted ? 'text.secondary' : (color ?? 'text.primary'),
+            }}
+          >
+            {value}
+          </Typography>
+          {spark}
+        </Box>
+        <Typography variant="body2" color="text.secondary">
+          {note}
+        </Typography>
+      </DrillArea>
+    </Paper>
   )
 }

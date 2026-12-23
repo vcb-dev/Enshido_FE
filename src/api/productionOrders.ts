@@ -213,8 +213,10 @@ export type StageEntry = {
   silverRecoveredWeight: string | null
   /** Nguội / Vào đá: SL hàng lỗi, S999 thừa; thủ kho xác nhận (null = chưa) rồi mới nhập kho. */
   defectQty: number | null
-  /** Lý do hàng lỗi QC ghi lúc nhận lại. */
+  /** Lý do hàng lỗi QC ghi lúc nhận lại: "Tên loại — ghi chú". */
   defectReason?: string | null
+  /** Loại lỗi trong Danh mục; null = lượt ghi trước 2026-12-23. */
+  defectTypeId?: string | null
   scrapS999Weight: string | null
   /** Bạc thu hồi thừa (g) QC cân — nhập mã Bạc thu hồi A00189, không vào S925. */
   scrapRecoveredWeight: string | null
@@ -691,7 +693,9 @@ export type ReturnPayload = {
   }>
   /** Nguội / Vào đá của phiếu con: SL hàng lỗi QC tách ra. */
   defectQty?: number | null
-  /** Lý do hàng lỗi (tuỳ chọn; bắt buộc khi lỗi hết ở khâu không qua thủ kho). */
+  /** Loại lỗi — bắt buộc khi có hàng lỗi. */
+  defectTypeId?: string | null
+  /** Ghi chú thêm về lỗi (tuỳ chọn). */
   defectReason?: string | null
   /** Nguội / Vào đá: TL nguyên liệu thừa S999 (g). */
   scrapS999Weight?: string | null
@@ -1554,7 +1558,8 @@ export type ProductionOverview = {
   period: { from: string; to: string; groupBy: OverviewGroup; previousFrom: string; previousTo: string }
   kpis: {
     /** Số hiện tại. */
-    inShop: { qty: number; openTickets: number }
+    /** Số hiện tại; `trend` theo số lưu hằng ngày (null = mốc chưa lưu), `since` là ngày đầu có lưu. */
+    inShop: { qty: number; openTickets: number; trend: (number | null)[]; since: string | null }
     /** Trong kỳ. Kế hoạch = tổng SL các lệnh có hạn giao trong kỳ. */
     finished: { qty: number; planQty: number; previousQty: number; previousPlanQty: number }
     /** Số hiện tại — hạn giao trước hôm nay. */
@@ -1574,13 +1579,80 @@ export type ProductionOverview = {
     qcTotal: number
     /** Thành phẩm của mốc cùng vị trí ở kỳ trước. */
     previousActual: number
+    previousStart: string | null
+    previousEnd: string | null
   }[]
+  /** Lượt QC hôm nay có hàng lỗi hoặc phải làm lại. */
+  qcFailedToday: number
+  /** Đơn quá hạn giao mà chưa xuất đủ — số hiện tại; `trend` là số đơn nợ cuối mỗi mốc của kỳ. */
+  debts: {
+    count: number
+    lateCount: number
+    lateDays: number
+    /** Đơn đến hạn trong `dueSoonDays` ngày tới, chưa xuất đủ. */
+    dueSoon: number
+    dueSoonDays: number
+    /** Các đơn của `dueSoon`; `daysLate` âm = số ngày còn lại. */
+    dueSoonItems: OverviewDebt[]
+    trend: number[]
+    items: OverviewDebt[]
+  }
+  /** Phiếu xuất trong kỳ (theo ngày xuất, kể cả phiếu chờ kế toán) và kỳ trước. */
+  shipments: {
+    orders: number
+    qty: number
+    previousOrders: number
+    previousQty: number
+    trend: {
+      key: string
+      start: string
+      end: string
+      qty: number
+      orders: number
+      previousQty: number
+      previousStart: string | null
+      previousEnd: string | null
+    }[]
+    recent: ShippedOrdersReport['items']
+  }
+  /** Phiếu sửa chữa chưa trả đủ — số hiện tại; `trend` theo mốc của kỳ. */
+  repairs: { openSlips: number; openQty: number; trend: number[] }
+  /** Hàng lỗi trong kỳ; `checked` = SL đạt + SL lỗi, khâu lỗi nhiều nhất lên đầu. */
+  defects: {
+    defect: number
+    checked: number
+    stages: { stage: 'CASTING' | StageCode; label: string; defect: number; checked: number }[]
+    /** SL lỗi theo loại, nhiều nhất lên đầu; `id` null = chưa phân loại, luôn nằm cuối. */
+    types: { id: string | null; name: string; qty: number }[]
+    recent: {
+      id: string
+      day: string
+      stageLabel: string
+      code: string
+      isTicket: boolean
+      qty: number
+      reason: string | null
+    }[]
+  }
   materials: {
     silverAtWorkersG: string
     stonesHeldG: string
     pendingKeeperConfirm: number
   }
   tickets: OverviewTicket[]
+}
+
+export type OverviewDebt = {
+  key: string
+  code: string
+  /** Lệnh đang giữ hàng ở khâu chậm nhất — để mở chi tiết. */
+  orderCode: string
+  productName: string
+  stageLabel: string
+  orderedQty: number
+  owedQty: number
+  dueDate: string
+  daysLate: number
 }
 
 /** `from` / `to` YYYY-MM-DD tính cả hai đầu; bỏ trống = 7 ngày gần nhất theo ngày. */
@@ -1591,6 +1663,132 @@ export function getProductionOverviewApi(params: { from?: string; to?: string; g
   const search = query.toString()
   const suffix = search ? `?${search}` : ''
   return apiFetch<ProductionOverview>(`${BASE}/overview${suffix}`)
+}
+
+/** Chỗ đứng của một dòng chi tiết: mã phiếu / lệnh để mở, mã DH và tên sản phẩm. */
+export type DrillPlace = { code: string; isTicket: boolean; orderCode: string | null; productName: string }
+
+export type QcCheckRow = DrillPlace & {
+  id: string
+  day: string
+  stage: 'CASTING' | StageCode
+  stageLabel: string
+  worker: string | null
+  checkedBy: string | null
+  attempt: number
+  good: number
+  defect: number
+  firstPass: boolean
+  typeId: string | null
+  typeName: string | null
+  reason: string | null
+}
+
+/** `summary` tính trên mọi lượt (trước khi lọc `result`); `rows` tối đa 1.000 dòng mới nhất của `total`. */
+export type QcCheckDrill = {
+  summary: { checks: number; passed: number; good: number; defect: number }
+  total: number
+  rows: QcCheckRow[]
+}
+
+export type QcResult = 'all' | 'pass' | 'fail'
+
+const drillPath = (name: string, params: Record<string, string | undefined> = {}) => {
+  const query = new URLSearchParams(
+    Object.entries(params).filter((entry): entry is [string, string] => Boolean(entry[1])),
+  ).toString()
+  return `${BASE}/${name}${query ? `?${query}` : ''}`
+}
+
+/** `view=qc`: lượt QC, đạt lần đầu hay không · `view=defect`: theo SL hàng lỗi, có cả khâu Đúc. */
+export function getQcCheckDrillApi(params: {
+  view: 'qc' | 'defect'
+  from: string
+  to: string
+  stage?: string
+  type?: string
+  result?: QcResult
+}) {
+  return apiFetch<QcCheckDrill>(drillPath('overview/qc-checks', params))
+}
+
+export type FinishedDrillRow = DrillPlace & { id: string; qty: number; day: string }
+export function getFinishedDrillApi(params: { from: string; to: string }) {
+  return apiFetch<{ rows: FinishedDrillRow[] }>(drillPath('overview/finished', params))
+}
+
+export type PlannedDrillRow = FinishedDrillRow & { stockedQty: number; status: ProductionStatus }
+export function getPlannedDrillApi(params: { from: string; to: string }) {
+  return apiFetch<{ rows: PlannedDrillRow[] }>(drillPath('overview/planned', params))
+}
+
+export type RepairDrillRow = {
+  id: string
+  source: 'VCB' | 'VPC'
+  ticketCode: string | null
+  receivedAt: string
+  productCode: string | null
+  productName: string | null
+  content: string
+  senderName: string | null
+  qty: number
+  returnedQty: number
+  openQty: number
+}
+export const getRepairDrillApi = () => apiFetch<{ rows: RepairDrillRow[] }>(drillPath('overview/repairs'))
+
+export type SilverDrillRow = DrillPlace & {
+  id: string
+  stageLabel: string
+  worker: string
+  day: string
+  qty: number
+  /** Phần bạc xuất thêm trong khâu, đã nằm trong `weightGram`. */
+  extraGram: string
+  weightGram: string
+}
+export const getSilverDrillApi = () => apiFetch<{ rows: SilverDrillRow[] }>(drillPath('overview/silver'))
+
+export type StoneDrillRow = DrillPlace & {
+  id: string
+  materialSku: string | null
+  materialName: string
+  stoneCount: number | null
+  weightGram: string | null
+  day: string
+  issuedBy: string
+}
+export const getStoneDrillApi = () => apiFetch<{ rows: StoneDrillRow[] }>(drillPath('overview/stones'))
+
+export type KeeperPendingDrillRow = DrillPlace & {
+  id: string
+  stageLabel: string
+  worker: string
+  checkedBy: string | null
+  good: number
+  defect: number
+  day: string
+}
+export const getKeeperPendingDrillApi = () =>
+  apiFetch<{ rows: KeeperPendingDrillRow[] }>(drillPath('overview/keeper-pending'))
+
+export type PerformanceDrillRow = {
+  workerKey: string
+  workerName: string
+  code: string
+  orderCode: string | null
+  productName: string
+  qty: number
+}
+/** Các đơn của một ô bảng Hiệu suất thợ; bỏ trống `worker` = mọi thợ. */
+export function getPerformanceDrillApi(params: {
+  from: string
+  to: string
+  stage: string
+  status: string
+  worker?: string
+}) {
+  return apiFetch<{ rows: PerformanceDrillRow[] }>(drillPath('worker-performance/detail', params))
 }
 
 /** Chưa làm (đã nhận, chờ giao) · Đang làm (QC chưa nhận lại) · Hoàn thiện (SL đạt) · Lỗi (SL lỗi). */
