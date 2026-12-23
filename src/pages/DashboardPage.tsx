@@ -9,6 +9,8 @@ import { getProductionOverviewApi, type ProductionOverview } from '../api/produc
 import { PageHeader } from '../components/ui'
 import { DebtTable } from '../dashboard/DebtTable'
 import { DecisionStrip } from '../dashboard/DecisionStrip'
+import { DrillDrawer } from '../dashboard/DrillDrawer'
+import { useDrill } from '../dashboard/useDrill'
 import { DefectByStage, DefectByType, RecentDefects } from '../dashboard/DefectCards'
 import { FinishedTrendChart } from '../dashboard/FinishedTrendChart'
 import { MaterialControlCard } from '../dashboard/MaterialControlCard'
@@ -29,7 +31,7 @@ import { ShippedOrdersPanel } from '../dashboard/ShippedOrdersPanel'
 import { LIVE_REFRESH_MS, liveRefresh } from '../hooks/liveRefresh'
 
 const TABS = [
-  { value: 'overview', label: 'Tổng quan', subtitle: 'Đơn xuất, tiến độ, chất lượng và đơn trễ hạn' },
+  { value: 'overview', label: 'Tổng quan', subtitle: 'Bấm vào số hoặc biểu đồ để xem dữ liệu chi tiết' },
   { value: 'tracking', label: 'Theo dõi phiếu', subtitle: 'Phiếu đang trong xưởng, vật tư ngoài kho, thành phẩm nhập kho' },
   { value: 'workers', label: 'Hiệu suất thợ', subtitle: 'Số đơn / sản phẩm mỗi thợ làm xong ở từng khâu' },
   { value: 'broken-stones', label: 'Đá vỡ', subtitle: 'Đá thợ làm vỡ ở Vào đá theo thợ / tháng' },
@@ -47,10 +49,13 @@ export function DashboardPage() {
   const filter = TICKET_FILTERS.find((value) => value === searchParams.get('filter')) ?? 'all'
   const [period, setPeriod] = useState(defaultPeriod)
   const usesOverview = tab === 'overview' || tab === 'tracking'
+  const { spec: drill } = useDrill()
+  // Hai ngăn này lọc thẳng từ báo cáo Tổng quan; mở bằng link ở tab khác thì vẫn phải nạp.
+  const drillNeedsOverview = drill?.kind === 'tickets' || drill?.kind === 'debts'
   const overview = useQuery({
     queryKey: ['production-orders', 'overview', period.from, period.to, period.groupBy],
     queryFn: () => getProductionOverviewApi({ from: period.from, to: period.to, groupBy: period.groupBy }),
-    enabled: allowed && usesOverview,
+    enabled: allowed && (usesOverview || drillNeedsOverview),
     placeholderData: keepPreviousData,
     ...liveRefresh(LIVE_REFRESH_MS.background),
   })
@@ -153,6 +158,7 @@ export function DashboardPage() {
           )}
         </>
       )}
+      <DrillDrawer overview={data} />
     </Stack>
   )
 }
@@ -175,8 +181,8 @@ function OverviewContent({ data }: { data: ProductionOverview }) {
         <OverdueDonut data={data} />
       </Box>
       <Box sx={pair('minmax(0, 3fr) minmax(0, 2fr)')}>
-        <DefectByStage defects={data.defects} />
-        <DefectByType defects={data.defects} />
+        <DefectByStage defects={data.defects} period={data.period} />
+        <DefectByType defects={data.defects} period={data.period} />
       </Box>
       {canSeeLossReport(user) ? <WorkerOutputSection today={data.today} /> : null}
       <DebtTable debts={data.debts} />

@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
-import { Box, Divider, Link, Stack, Typography } from '@mui/material'
-import { Link as RouterLink } from 'react-router-dom'
+import { Box, Divider, Stack, Typography } from '@mui/material'
 import { formatCt, formatQty } from '../api/inventory'
 import type { ProductionOverview } from '../api/productionOrders'
+import type { DrillSpec } from './drill'
+import { DRILL_ROW_SX, DrillArea } from './DrillTrigger'
 import { fmt, OverviewCard } from './overviewShared'
 
 /** Vật tư đang nằm ngoài kho: bạc ở thợ, đá đã cấp, phiếu chờ thủ kho đối soát. */
@@ -12,22 +12,21 @@ export function MaterialControlCard({ materials }: { materials: ProductionOvervi
     <OverviewCard title="Vật tư cần kiểm soát" subtitle="Đang giao thợ · Chưa quyết toán">
       <Stack divider={<Divider flexItem />}>
         <MaterialRow
+          to={{ kind: 'silver' }}
           label="Bạc tại thợ"
           hint="Khâu chưa trả: TL giao + bạc xuất thêm"
           value={`${formatQty(materials.silverAtWorkersG)} g`}
         />
         <MaterialRow
+          to={{ kind: 'stones' }}
           label="Đá đang giao"
           hint={`Tương đương ${formatQty(materials.stonesHeldG)} g`}
           value={formatCt(materials.stonesHeldG)}
         />
         <MaterialRow
+          to={{ kind: 'keeper' }}
           label="Chờ thủ kho đối soát"
-          hint={
-            <Link component={RouterLink} to="/qc-tickets" underline="hover" color="inherit">
-              Bàn giao Nguội / Vào đá đã QC
-            </Link>
-          }
+          hint="Bàn giao Nguội / Vào đá đã QC"
           value={`${fmt(pending)} phiếu`}
           valueColor={pending ? 'error.main' : undefined}
         />
@@ -37,18 +36,23 @@ export function MaterialControlCard({ materials }: { materials: ProductionOvervi
 }
 
 function MaterialRow({
+  to,
   label,
   hint,
   value,
   valueColor,
 }: {
+  to: DrillSpec
   label: string
-  hint: ReactNode
+  hint: string
   value: string
   valueColor?: string
 }) {
   return (
-    <Stack direction="row" spacing={2} sx={{ py: 1.5, alignItems: 'center', justifyContent: 'space-between' }}>
+    <DrillArea
+      to={to}
+      sx={{ ...DRILL_ROW_SX, display: 'flex', gap: 2, py: 1.5, alignItems: 'center', justifyContent: 'space-between' }}
+    >
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {label}
@@ -63,6 +67,6 @@ function MaterialRow({
       >
         {value}
       </Typography>
-    </Stack>
+    </DrillArea>
   )
 }

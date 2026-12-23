@@ -4,6 +4,9 @@ import type { ProductionOverview } from '../api/productionOrders'
 import { useAuth } from '../auth/AuthContext'
 import { canAny, Permission } from '../auth/permissions'
 import { ChartLegend, GroupedBarChart } from '../components/ui'
+import { bucketRange, type DrillSpec } from './drill'
+import { DrillArea } from './DrillTrigger'
+import { useDrill } from './useDrill'
 import { bucketLabel, changePercent, rangeLabel } from './overviewPeriod'
 import {
   CardLink,
@@ -35,6 +38,14 @@ export function ShipmentsSection({ data }: { data: ProductionOverview }) {
     Permission.ACCOUNTING_APPROVE,
   )
   const { shipments, period } = data
+  const { open } = useDrill()
+  const whole: DrillSpec = {
+    kind: 'shipments',
+    from: period.from,
+    to: period.to,
+    pfrom: period.previousFrom,
+    pto: period.previousTo,
+  }
   const hasBars = shipments.qty > 0 || shipments.previousQty > 0
   return (
     <OverviewCard
@@ -44,11 +55,13 @@ export function ShipmentsSection({ data }: { data: ProductionOverview }) {
     >
       <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mb: 3 }}>
         <Figure
+          to={whole}
           label="Đơn xuất xưởng"
           value={shipments.orders}
           delta={changePercent(shipments.orders, shipments.previousOrders)}
         />
         <Figure
+          to={whole}
           label="Sản phẩm xuất"
           value={shipments.qty}
           delta={changePercent(shipments.qty, shipments.previousQty)}
@@ -66,6 +79,10 @@ export function ShipmentsSection({ data }: { data: ProductionOverview }) {
           height={190}
           series={SERIES}
           valueSeries="qty"
+          onSelect={(key, series) => {
+            const bucket = shipments.trend.find((item) => item.key === key)!
+            open({ kind: 'shipments', ...bucketRange(bucket), prev: series === 'previousQty' ? '1' : undefined })
+          }}
           buckets={shipments.trend.map((bucket) => ({
             key: bucket.key,
             label: bucketLabel(bucket.key, period.groupBy),
@@ -132,9 +149,9 @@ export function ShipmentsSection({ data }: { data: ProductionOverview }) {
   )
 }
 
-function Figure({ label, value, delta }: { label: string; value: number; delta: number | null }) {
+function Figure({ to, label, value, delta }: { to: DrillSpec; label: string; value: number; delta: number | null }) {
   return (
-    <Box sx={{ px: 2, py: 1.5, borderRadius: TILE_RADIUS, bgcolor: 'action.hover' }}>
+    <DrillArea to={to} sx={{ px: 2, py: 1.5, borderRadius: TILE_RADIUS, bgcolor: 'action.hover' }}>
       <Typography variant="body2" color="text.secondary">
         {label}
       </Typography>
@@ -144,6 +161,6 @@ function Figure({ label, value, delta }: { label: string; value: number; delta: 
         {fmt(value)}
       </Typography>
       <Delta value={delta} />
-    </Box>
+    </DrillArea>
   )
 }

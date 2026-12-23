@@ -16,6 +16,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getWorkerOutputApi, LOSS_STAGE_LABEL } from '../api/lossReports'
 import { SelectInput } from '../components/ui'
 import { LIVE_REFRESH_MS, liveRefresh } from '../hooks/liveRefresh'
+import type { DrillSpec } from './drill'
+import { DrillArea, DrillNumber } from './DrillTrigger'
 import { recentMonths, summarizeOutput } from './overviewMetrics'
 import {
   CardLink,
@@ -53,6 +55,7 @@ export function WorkerOutputSection({ today }: { today: string }) {
   )
   const selected = workers.some(([key]) => key === worker) ? worker : ''
   const summary = summarizeOutput(rows, selected || null)
+  const drill: DrillSpec = { kind: 'output', month, worker: selected || undefined }
 
   return (
     <OverviewCard
@@ -100,9 +103,10 @@ export function WorkerOutputSection({ today }: { today: string }) {
           >
             <Tile label="Đang xem" value={selected ? workers.find(([key]) => key === selected)![1] : 'Cả xưởng'} />
             {/* Một sản phẩm qua nhiều khâu được tính ở từng khâu nên là lượt, không phải số hàng ra xưởng. */}
-            <Tile label="Sản lượng trong tháng" value={`${fmt(summary.qty)} lượt sp`} />
-            <Tile label="Số lệnh đã làm" value={fmt(summary.orders)} />
+            <Tile to={drill} label="Sản lượng trong tháng" value={`${fmt(summary.qty)} lượt sp`} />
+            <Tile to={drill} label="Số lệnh đã làm" value={fmt(summary.orders)} />
             <Tile
+              to={summary.lossGram == null ? null : { ...drill, show: 'loss' }}
               label="Hao hụt bạc"
               value={
                 summary.lossGram == null
@@ -129,6 +133,8 @@ export function WorkerOutputSection({ today }: { today: string }) {
                     row.lossPercent != null &&
                     row.limitPercent != null &&
                     Number(row.lossPercent) > Number(row.limitPercent)
+                  const cell: DrillSpec = { kind: 'output', month, worker: row.workerKey, stage: row.stage }
+                  const lossCell = row.lossGram == null ? null : { ...cell, show: 'loss' }
                   const repeated = index > 0 && summary.rows[index - 1].workerKey === row.workerKey
                   return (
                     <TableRow key={`${row.workerKey}-${row.stage}`} hover>
@@ -137,11 +143,13 @@ export function WorkerOutputSection({ today }: { today: string }) {
                       </TableCell>
                       <TableCell>{LOSS_STAGE_LABEL[row.stage]}</TableCell>
                       <TableCell sx={{ ...NUM_CELL, display: { xs: 'none', sm: 'table-cell' } }}>
-                        {fmt(row.orderIds.length)}
+                        <DrillNumber to={row.qty ? cell : null}>{fmt(row.orderIds.length)}</DrillNumber>
                       </TableCell>
-                      <TableCell sx={{ ...NUM_CELL, fontWeight: 700 }}>{fmt(row.qty)}</TableCell>
+                      <TableCell sx={{ ...NUM_CELL, fontWeight: 700 }}>
+                        <DrillNumber to={row.qty ? cell : null}>{fmt(row.qty)}</DrillNumber>
+                      </TableCell>
                       <TableCell sx={{ ...NUM_CELL, display: { xs: 'none', sm: 'table-cell' } }}>
-                        {row.lossGram == null ? '—' : fmt2(Number(row.lossGram))}
+                        <DrillNumber to={lossCell}>{row.lossGram == null ? '—' : fmt2(Number(row.lossGram))}</DrillNumber>
                       </TableCell>
                       <TableCell sx={NUM_CELL}>
                         {row.lossPercent == null ? (
@@ -149,7 +157,7 @@ export function WorkerOutputSection({ today }: { today: string }) {
                         ) : (
                           <>
                             <Box component="span" sx={{ fontWeight: 700, color: over ? 'error.main' : undefined }}>
-                              {fmt2(Number(row.lossPercent))}%
+                              <DrillNumber to={lossCell}>{fmt2(Number(row.lossPercent))}%</DrillNumber>
                             </Box>
                             {over ? (
                               <Typography variant="caption" component="div" sx={{ color: 'error.main' }}>
@@ -174,9 +182,9 @@ export function WorkerOutputSection({ today }: { today: string }) {
   )
 }
 
-function Tile({ label, value }: { label: string; value: string }) {
+function Tile({ to = null, label, value }: { to?: DrillSpec | null; label: string; value: string }) {
   return (
-    <Box sx={{ px: 1.75, py: 1.25, minWidth: 0, borderRadius: TILE_RADIUS, bgcolor: 'action.hover' }}>
+    <DrillArea to={to} sx={{ px: 1.75, py: 1.25, borderRadius: TILE_RADIUS, bgcolor: 'action.hover' }}>
       <Typography variant="body2" color="text.secondary">
         {label}
       </Typography>
@@ -185,6 +193,6 @@ function Tile({ label, value }: { label: string; value: string }) {
       >
         {value}
       </Typography>
-    </Box>
+    </DrillArea>
   )
 }

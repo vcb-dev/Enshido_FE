@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material'
 import type { ProductionOverview } from '../api/productionOrders'
 import { ChartLegend } from '../components/ui'
+import { DrillArea } from './DrillTrigger'
 import { flowStages } from './overviewMetrics'
 import { fmt, OverviewCard, OVERVIEW_COLOR, SplitBar, TILE_RADIUS } from './overviewShared'
 
@@ -29,8 +30,9 @@ export function StageBoard({ stages }: { stages: ProductionOverview['stages'] })
         }}
       >
         {flowStages(stages).map((stage) => (
-          <Box
+          <DrillArea
             key={stage.key}
+            to={stage.total ? { kind: 'tickets', stage: stage.key } : null}
             sx={{
               minWidth: 0,
               px: 1.5,
@@ -80,7 +82,7 @@ export function StageBoard({ stages }: { stages: ProductionOverview['stages'] })
                     ? `${fmt(stage.waiting)} chờ · ${fmt(stage.working)} làm`
                     : 'Không có hàng'}
             </Typography>
-          </Box>
+          </DrillArea>
         ))}
       </Box>
     </OverviewCard>

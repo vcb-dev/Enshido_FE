@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Tooltip, Typography } from '@mui/material'
+import { Box, ButtonBase, Tooltip, Typography } from '@mui/material'
 import type { ProductionOverview } from '../api/productionOrders'
+import { bucketRange } from './drill'
+import { useDrill } from './useDrill'
 import { qcRates, rateFloor } from './overviewMetrics'
 import { bucketLabel, rangeLabel } from './overviewPeriod'
 import { EmptyNote, fmt, OVERVIEW_COLOR, OverviewCard } from './overviewShared'
@@ -33,6 +35,7 @@ const GROUP_WORD = { day: 'ngày', week: 'tuần', month: 'tháng' } as const
 export function QcRateChart({ data }: { data: ProductionOverview }) {
   const { ref, width } = useWidth()
   const [active, setActive] = useState<number | null>(null)
+  const { open } = useDrill()
   const points = qcRates(data.trend)
   const known = points.flatMap((point, i) => (point.rate == null ? [] : [{ i, rate: point.rate }]))
   const floor = rateFloor(points.map((point) => point.rate))
@@ -61,7 +64,8 @@ export function QcRateChart({ data }: { data: ProductionOverview }) {
     const right = rateAt(i + 1)
     const higher = (left != null && left > rate) || (right != null && right > rate)
     const lower = (left != null && left < rate) || (right != null && right < rate)
-    return higher && !lower
+    // Sát đáy trục thì vẫn ghi bên trên, không đè lên nhãn ngày.
+    return higher && !lower && y(rate) + 19 < HEIGHT - BOTTOM
   }
 
   return (
@@ -165,10 +169,27 @@ export function QcRateChart({ data }: { data: ProductionOverview }) {
                         {rangeLabel(point.start, point.end)}
                         {point.total ? ` · ${fmt(point.passed)} / ${fmt(point.total)} lượt` : ''}
                       </Typography>
+                      {point.total ? (
+                        <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
+                          Bấm để xem chi tiết
+                        </Typography>
+                      ) : null}
                     </>
                   }
                 >
-                  <Box sx={{ flex: 1 }} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} />
+                  <ButtonBase
+                    disableRipple
+                    aria-label={`Xem lượt QC ${rangeLabel(point.start, point.end)}`}
+                    // Mốc trống vẫn phải nhận rê chuột để hiện tooltip nên không dùng `disabled`.
+                    aria-disabled={!point.total}
+                    tabIndex={point.total ? 0 : -1}
+                    onClick={() => point.total && open({ kind: 'qc', ...bucketRange(data.trend[i]) })}
+                    onMouseEnter={() => setActive(i)}
+                    onMouseLeave={() => setActive(null)}
+                    onFocus={() => setActive(i)}
+                    onBlur={() => setActive(null)}
+                    sx={{ flex: 1, minWidth: 0, cursor: point.total ? 'pointer' : 'default' }}
+                  />
                 </Tooltip>
               ))}
             </Box>

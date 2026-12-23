@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import { Box, Stack, Tooltip, Typography } from '@mui/material'
 
 export type ChartSeries = { key: string; label: string; color: string }
@@ -61,12 +62,15 @@ export function GroupedBarChart({
   series,
   height = 160,
   valueSeries,
+  onSelect,
 }: {
   buckets: ChartBucket[]
   series: ChartSeries[]
   height?: number
   /** Ghi số trên đầu cột của dãy này; nhiều mốc quá thì bỏ (đã có trục y và tooltip). */
   valueSeries?: string
+  /** Bấm vào một mốc; `seriesKey` là cột bấm trúng, bấm vào khoảng trống của mốc thì undefined. */
+  onSelect?: (bucketKey: string, seriesKey?: string) => void
 }) {
   const max = niceMax(
     Math.max(0, ...buckets.flatMap((b) => series.map((s) => b.values[s.key] ?? 0))),
@@ -155,11 +159,35 @@ export function GroupedBarChart({
                         </Typography>
                       </Stack>
                     ))}
+                    {onSelect ? (
+                      <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
+                        Bấm để xem chi tiết
+                      </Typography>
+                    ) : null}
                   </Box>
                 }
               >
                 <Box
+                  {...(onSelect
+                    ? {
+                        role: 'button',
+                        tabIndex: 0,
+                        'aria-label': `Xem chi tiết ${bucket.title}`,
+                        onClick: () => onSelect(bucket.key),
+                        onKeyDown: (event: KeyboardEvent) => {
+                          if (event.key !== 'Enter' && event.key !== ' ') return
+                          event.preventDefault()
+                          onSelect(bucket.key)
+                        },
+                      }
+                    : {})}
                   sx={{
+                    ...(onSelect
+                      ? {
+                          cursor: 'pointer',
+                          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+                        }
+                      : {}),
                     flex: 1,
                     minWidth: 0,
                     display: 'flex',
@@ -183,6 +211,14 @@ export function GroupedBarChart({
                       return (
                         <Box
                           key={s.key}
+                          onClick={
+                            onSelect
+                              ? (event) => {
+                                  event.stopPropagation()
+                                  onSelect(bucket.key, s.key)
+                                }
+                              : undefined
+                          }
                           sx={{
                             position: 'relative',
                             flex: 1,

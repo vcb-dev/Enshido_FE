@@ -17,6 +17,8 @@ import { formatCt } from '../api/inventory'
 import { getBrokenStonesApi, type BrokenStoneCell } from '../api/productionOrders'
 import { AutocompleteInput, DateField, TableSkeleton } from '../components/ui'
 import { LIVE_REFRESH_MS, liveRefresh } from '../hooks/liveRefresh'
+import type { DrillSpec } from './drill'
+import { DrillNumber } from './DrillTrigger'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -44,19 +46,19 @@ const STICKY_START_SX = {
   borderRight: '1px solid #e9e0d4',
 } as const
 
-function Cell({ cell, bold }: { cell: BrokenStoneCell | undefined; bold?: boolean }) {
+function Cell({ cell, bold, to }: { cell: BrokenStoneCell | undefined; bold?: boolean; to: DrillSpec }) {
   const empty = !cell || (cell.count === 0 && Number(cell.weight) === 0)
   return (
     <TableCell sx={{ ...NUM, fontWeight: bold ? 700 : undefined, color: empty ? 'text.disabled' : undefined }}>
       {empty ? (
         '—'
       ) : (
-        <>
+        <DrillNumber to={to}>
           {cell.count > 0 ? `${cell.count} viên` : ''}
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
             {formatCt(cell.weight)}
           </Typography>
-        </>
+        </DrillNumber>
       )}
     </TableCell>
   )
@@ -82,6 +84,7 @@ export function BrokenStonePanel() {
   const data = report.data
   const workers = (data?.workers ?? []).filter((row) => workerFilter === 'all' || row.workerKey === workerFilter)
   const selected = workerFilter === 'all' ? null : workers[0]
+  const drill: DrillSpec = { kind: 'broken', from, to }
   const items = (data?.items ?? []).filter((item) => !selected || item.workerKey === selected.workerKey)
 
   return (
@@ -164,18 +167,18 @@ export function BrokenStonePanel() {
                   <TableRow key={row.workerKey} hover>
                     <TableCell sx={{ ...STICKY_START_SX, fontWeight: 600 }}>{row.workerName}</TableCell>
                     {data.months.map((month) => (
-                      <Cell key={month} cell={row.months[month]} />
+                      <Cell key={month} cell={row.months[month]} to={{ ...drill, worker: row.workerKey, month }} />
                     ))}
-                    <Cell cell={row.total} bold />
+                    <Cell cell={row.total} bold to={{ ...drill, worker: row.workerKey }} />
                   </TableRow>
                 ))}
                 {!selected ? (
                   <TableRow>
                     <TableCell sx={{ ...STICKY_START_SX, fontWeight: 700 }}>Tổng</TableCell>
                     {data.months.map((month) => (
-                      <Cell key={month} cell={data.monthTotals[month]} bold />
+                      <Cell key={month} cell={data.monthTotals[month]} bold to={{ ...drill, month }} />
                     ))}
-                    <Cell cell={data.total} bold />
+                    <Cell cell={data.total} bold to={drill} />
                   </TableRow>
                 ) : null}
               </TableBody>

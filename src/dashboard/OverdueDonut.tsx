@@ -1,6 +1,8 @@
-import { Box, Stack, Tooltip, Typography } from '@mui/material'
+import { Box, ButtonBase, Stack, Tooltip, Typography } from '@mui/material'
 import type { ProductionOverview } from '../api/productionOrders'
 import { ChartSwatch } from '../components/ui'
+import { DRILL_ROW_SX, DrillArea } from './DrillTrigger'
+import { useDrill } from './useDrill'
 import { overdueBands } from './overviewMetrics'
 import { CardLink, EmptyNote, fmt, OverviewCard, percent } from './overviewShared'
 
@@ -16,6 +18,8 @@ export function OverdueDonut({ data }: { data: ProductionOverview }) {
   const bands = overdueBands(data.tickets, data.today)
   const total = bands.reduce((sum, band) => sum + band.count, 0)
   const shown = bands.filter((band) => band.count > 0)
+  const { open } = useDrill()
+  const openBand = (show?: string) => open({ kind: 'tickets', late: 'overdue', show })
   let offset = 0
   return (
     <OverviewCard
@@ -46,42 +50,47 @@ export function OverdueDonut({ data }: { data: ProductionOverview }) {
                         strokeWidth={STROKE}
                         strokeDasharray={`${visible} ${C - visible}`}
                         strokeDashoffset={-start}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => openBand(band.key)}
                       />
                     </Tooltip>
                   )
                 })}
               </g>
             </svg>
-            <Stack
-              sx={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}
+            <ButtonBase
+              aria-label={`Xem cả ${fmt(total)} phiếu quá hạn`}
+              onClick={() => openBand()}
+              sx={{ position: 'absolute', inset: STROKE + 4, borderRadius: '50%', flexDirection: 'column', '&:hover': { bgcolor: 'action.hover' } }}
             >
               <Typography sx={{ fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.1 }}>{fmt(total)}</Typography>
               <Typography variant="caption" color="text.secondary">
                 phiếu
               </Typography>
-            </Stack>
+            </ButtonBase>
           </Box>
           <Box component="ul" sx={{ flex: 1, width: '100%', m: 0, p: 0, listStyle: 'none' }}>
             {bands.map((band) => (
-              <Box
-                component="li"
-                key={band.key}
-                sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.75 }}
-              >
-                <ChartSwatch color={band.color} />
-                <Typography variant="body2" sx={{ flex: 1 }}>
-                  {band.label}
-                </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                  {fmt(band.count)}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ width: 44, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
+              <Box component="li" key={band.key}>
+                <DrillArea
+                  to={band.count ? { kind: 'tickets', late: 'overdue', show: band.key } : null}
+                  sx={{ ...DRILL_ROW_SX, display: 'flex', alignItems: 'center', gap: 1, py: 0.75 }}
                 >
-                  {percent(band.count, total)}%
-                </Typography>
+                  <ChartSwatch color={band.color} />
+                  <Typography variant="body2" sx={{ flex: 1 }}>
+                    {band.label}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                    {fmt(band.count)}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ width: 44, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
+                  >
+                    {percent(band.count, total)}%
+                  </Typography>
+                </DrillArea>
               </Box>
             ))}
           </Box>

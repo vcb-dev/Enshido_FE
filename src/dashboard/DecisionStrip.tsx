@@ -1,45 +1,42 @@
 import { Box, Paper, Typography } from '@mui/material'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
-import { Link as RouterLink } from 'react-router-dom'
 import type { ProductionOverview } from '../api/productionOrders'
-import { useAuth } from '../auth/AuthContext'
-import { canUseQcTickets } from '../intake/intake3dAccess'
+import type { DrillSpec } from './drill'
+import { DrillArea } from './DrillTrigger'
 import { matchTicket, OVERDUE_ALERT_DAYS } from './overviewMetrics'
 import { CARD_RADIUS, fmt, OVERVIEW_COLOR, TILE_RADIUS } from './overviewShared'
 
-/** Bốn việc cần xử lý hôm nay, bấm vào tới đúng danh sách. Số hiện tại, không theo kỳ. */
+/** Bốn việc cần xử lý hôm nay, bấm vào mở đúng danh sách. Số hiện tại, không theo kỳ. */
 export function DecisionStrip({ data }: { data: ProductionOverview }) {
-  const { user } = useAuth()
-  const qcLink = canUseQcTickets(user) ? '/qc-tickets' : undefined
   const overdue7 = data.tickets.filter((ticket) => matchTicket(ticket, 'overdue7', data.today, 0)).length
-  const items = [
+  const items: { label: string; hint: string; value: number; color: string; to: DrillSpec }[] = [
     {
       label: 'Đơn sắp đến hạn giao',
       hint: `Trong ${data.debts.dueSoonDays} ngày tới`,
       value: data.debts.dueSoon,
       color: OVERVIEW_COLOR.warning,
-      to: '/?tab=tracking&filter=dueSoon',
+      to: { kind: 'debts', show: 'soon' },
     },
     {
       label: `Phiếu quá hạn hơn ${OVERDUE_ALERT_DAYS} ngày`,
       hint: 'Hàng còn trong xưởng',
       value: overdue7,
       color: OVERVIEW_COLOR.danger,
-      to: '/?tab=tracking&filter=overdue7',
+      to: { kind: 'tickets', late: 'overdue7' },
     },
     {
       label: 'Lượt QC không đạt',
       hint: 'Có lỗi hoặc làm lại, hôm nay',
       value: data.qcFailedToday,
       color: OVERVIEW_COLOR.danger,
-      to: qcLink,
+      to: { kind: 'qc', from: data.today, to: data.today, show: 'fail' },
     },
     {
       label: 'Bàn giao chờ thủ kho',
       hint: 'Nguội / Vào đá đã QC',
       value: data.materials.pendingKeeperConfirm,
       color: OVERVIEW_COLOR.warning,
-      to: qcLink,
+      to: { kind: 'keeper' },
     },
   ]
   return (
@@ -59,9 +56,9 @@ export function DecisionStrip({ data }: { data: ProductionOverview }) {
         }}
       >
         {items.map((item) => (
-          <Box
+          <DrillArea
             key={item.label}
-            {...(item.to ? { component: RouterLink, to: item.to } : {})}
+            to={item.to}
             sx={{
               display: 'flex',
               alignItems: 'center',
@@ -72,15 +69,6 @@ export function DecisionStrip({ data }: { data: ProductionOverview }) {
               py: 1.25,
               borderRadius: TILE_RADIUS,
               bgcolor: 'background.paper',
-              color: 'text.primary',
-              textDecoration: 'none',
-              transition: 'box-shadow 120ms ease-out',
-              ...(item.to
-                ? {
-                    '&:hover': { boxShadow: '0 2px 8px rgba(62,42,14,0.14)' },
-                    '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
-                  }
-                : {}),
             }}
           >
             <Typography
@@ -104,8 +92,8 @@ export function DecisionStrip({ data }: { data: ProductionOverview }) {
                 {item.hint}
               </Typography>
             </Box>
-            {item.to ? <ChevronRightIcon fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} /> : null}
-          </Box>
+            <ChevronRightIcon fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
+          </DrillArea>
         ))}
       </Box>
     </Paper>

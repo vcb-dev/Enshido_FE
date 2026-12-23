@@ -30,6 +30,9 @@ import {
 } from '../components/ui'
 import { formatGram } from '../finishedGoods/invoice'
 import { LIVE_REFRESH_MS, liveRefresh } from '../hooks/liveRefresh'
+import type { DrillSpec } from './drill'
+import { DrillArea } from './DrillTrigger'
+import { useDrill } from './useDrill'
 import { todayKey } from './lossReport'
 import { dateLabel, presetPeriod, PRESET_OPTIONS, rangeLabel, type PeriodPreset } from './overviewPeriod'
 import { dayLabel, fmt, OverviewCard, OVERVIEW_COLOR } from './overviewShared'
@@ -96,6 +99,15 @@ export function ShippedOrdersPanel() {
   const items = useMemo(() => filterShipped(allItems, customer || null, search), [allItems, customer, search])
   const summary = summarizeShipped(items)
   const chart = data ? shippedBuckets(items, data.from, data.to) : null
+
+  const { open } = useDrill()
+  const drill: DrillSpec = { kind: 'shipments', from, to, customer: customer || undefined, q: search.trim() || undefined }
+  /** Mốc tháng ở hai đầu kỳ có thể bị cắt — chỉ lấy phần nằm trong kỳ như trên cột. */
+  const openBucket = (key: string) => {
+    const monthEnd = new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0)).toISOString().slice(0, 10)
+    const [start, end] = key.length === 7 ? [`${key}-01`, monthEnd] : [key, key]
+    open({ ...drill, from: start < from ? from : start, to: end > to ? to : end })
+  }
 
   const setDates = (nextFrom: string, nextTo: string) => setRange({ preset: 'custom', from: nextFrom, to: nextTo })
 
@@ -178,20 +190,26 @@ export function ShippedOrdersPanel() {
               gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
             }}
           >
-            <SummaryStat label="Đơn hàng đã xuất" value={fmt(summary.orders)} tone="out" />
-            <SummaryStat label="Sản phẩm" value={fmt(summary.qty)} tone="out" />
+            <DrillArea to={drill}>
+              <SummaryStat label="Đơn hàng đã xuất" value={fmt(summary.orders)} tone="out" />
+            </DrillArea>
+            <DrillArea to={drill}>
+              <SummaryStat label="Sản phẩm" value={fmt(summary.qty)} tone="out" />
+            </DrillArea>
             <SummaryStat
               label={summary.weightMissing ? 'TL tính tiền (g) · thiếu TL vài phiếu' : 'TL tính tiền (g)'}
               value={formatGram(summary.weightGram == null ? null : String(summary.weightGram))}
             />
-            <SummaryStat
-              label="Phiếu xuất"
-              value={
-                summary.pendingShipments
-                  ? `${fmt(summary.shipments)} · ${fmt(summary.pendingShipments)} chờ kế toán`
-                  : fmt(summary.shipments)
-              }
-            />
+            <DrillArea to={drill}>
+              <SummaryStat
+                label="Phiếu xuất"
+                value={
+                  summary.pendingShipments
+                    ? `${fmt(summary.shipments)} · ${fmt(summary.pendingShipments)} chờ kế toán`
+                    : fmt(summary.shipments)
+                }
+              />
+            </DrillArea>
           </Box>
 
           {chart ? (
@@ -203,6 +221,7 @@ export function ShippedOrdersPanel() {
               <GroupedBarChart
                 height={170}
                 series={SERIES}
+                onSelect={openBucket}
                 buckets={chart.buckets.map((bucket) => ({
                   key: bucket.key,
                   label: chart.byMonth ? monthLabel(bucket.key) : dayLabel(bucket.key),

@@ -1,5 +1,7 @@
 import { ChartLegend, GroupedBarChart } from '../components/ui'
 import type { ProductionOverview } from '../api/productionOrders'
+import { bucketRange } from './drill'
+import { useDrill } from './useDrill'
 import { bucketLabel, rangeLabel } from './overviewPeriod'
 import { fmt, OverviewCard, OVERVIEW_COLOR } from './overviewShared'
 
@@ -22,6 +24,7 @@ export function FinishedTrendChart({
   trend: ProductionOverview['trend']
   period: ProductionOverview['period']
 }) {
+  const { open } = useDrill()
   const buckets = trend.map((bucket) => ({
     key: bucket.key,
     label: bucketLabel(bucket.key, period.groupBy),
@@ -40,7 +43,19 @@ export function FinishedTrendChart({
       subtitle={`${rangeLabel(period.from, period.to)} · theo ${GROUP_WORD[period.groupBy]} · Đơn vị: sản phẩm · Kế hoạch theo hạn giao đơn`}
       action={<ChartLegend series={SERIES} />}
     >
-      <GroupedBarChart buckets={buckets} series={SERIES} height={180} />
+      <GroupedBarChart
+        buckets={buckets}
+        series={SERIES}
+        height={180}
+        onSelect={(key, series) =>
+          open({
+            kind: 'finished',
+            ...bucketRange(trend.find((item) => item.key === key)!),
+            show: series === 'plan' ? 'plan' : 'actual',
+            prev: series === 'previousActual' ? '1' : undefined,
+          })
+        }
+      />
     </OverviewCard>
   )
 }
