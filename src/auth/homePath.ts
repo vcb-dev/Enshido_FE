@@ -12,6 +12,7 @@ import {
   canOpenCatalogsPage,
   canSeeCastingOrdersMenu,
   canSeeIntakeOrdersMenu,
+  canSeeAccounting,
   canSeeLossReport,
   canSeeWaxTreeMenu,
 } from './screenAccess'
@@ -60,6 +61,7 @@ export function canAccessPath(
   if (p === '/my-tickets') return canUseMyTickets(user)
   if (p === '/qc-tickets') return canUseQcTickets(user)
   if (p === '/loss-report') return canSeeLossReport(user)
+  if (p === '/accounting') return canSeeAccounting(user)
   if (p === '/finished-goods' || p.startsWith('/finished-goods/')) {
     if (isWorkerOnly(user)) return false
     return canSeeWarehouse(user, 'thanh-pham') || user?.roleCode === 'ADMIN'

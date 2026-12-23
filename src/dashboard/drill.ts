@@ -2,7 +2,7 @@ import type { OverviewTicket } from '../api/productionOrders'
 import { OVERDUE_BANDS, daysLate, matchTicket } from './overviewMetrics'
 
 /** Con số / biểu đồ trên màn Tổng quan bấm vào thì mở ngăn chi tiết loại nào. */
-export const DRILL_KINDS = [
+export const OVERVIEW_DRILL_KINDS = [
   'tickets',
   'debts',
   'shipments',
@@ -17,6 +17,13 @@ export const DRILL_KINDS = [
   'output',
   'broken',
 ] as const
+export type OverviewDrillKind = (typeof OVERVIEW_DRILL_KINDS)[number]
+
+/** Ngăn chi tiết của màn Kế toán. */
+export const ACCOUNTING_DRILL_KINDS = ['income', 'expense', 'sales', 'stock', 'moves', 'scrap'] as const
+export type AccountingDrillKind = (typeof ACCOUNTING_DRILL_KINDS)[number]
+
+const DRILL_KINDS = [...OVERVIEW_DRILL_KINDS, ...ACCOUNTING_DRILL_KINDS] as const
 export type DrillKind = (typeof DRILL_KINDS)[number]
 
 const DRILL_KEYS = [
