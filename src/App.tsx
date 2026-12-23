@@ -15,6 +15,9 @@ const DashboardPage = lazy(() =>
 const LossReportPage = lazy(() =>
   import('./pages/LossReportPage').then((m) => ({ default: m.LossReportPage })),
 )
+const AccountingPage = lazy(() =>
+  import('./pages/AccountingPage').then((m) => ({ default: m.AccountingPage })),
+)
 const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })))
 const WarehousesPage = lazy(() =>
   import('./pages/WarehousesPage').then((m) => ({ default: m.WarehousesPage })),
@@ -150,6 +153,7 @@ export default function App() {
           <Route path="/tickets/:ticketCode" element={<SubTicketPage />} />
           <Route path="/" element={<DashboardPage />} />
           <Route path="/loss-report" element={<LossReportPage />} />
+          <Route path="/accounting" element={<AccountingPage />} />
           <Route path="/warehouses" element={<WarehousesPage />} />
           <Route path="/finished-goods" element={<FinishedGoodsRedirect />} />
           <Route path="/finished-goods/shipments/:code" element={<ShipmentDetailPage />} />

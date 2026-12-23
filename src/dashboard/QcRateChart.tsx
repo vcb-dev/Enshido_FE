@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Box, ButtonBase, Tooltip, Typography } from '@mui/material'
 import type { ProductionOverview } from '../api/productionOrders'
 import { bucketRange } from './drill'
 import { useDrill } from './useDrill'
+import { useWidth } from './useWidth'
 import { qcRates, rateFloor } from './overviewMetrics'
 import { bucketLabel, rangeLabel } from './overviewPeriod'
 import { EmptyNote, fmt, OVERVIEW_COLOR, OverviewCard } from './overviewShared'
@@ -14,20 +15,6 @@ const TOP = 22
 const BOTTOM = 26
 /** Quá ngần này mốc thì chỉ ghi số ở điểm cuối, thấp nhất — đọc các điểm khác bằng tooltip. */
 const MAX_LABELS = 8
-
-/** Bề rộng thật của khung để vẽ SVG đúng cỡ chữ, không co giãn theo viewBox. */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  useEffect(() => {
-    const node = ref.current
-    if (!node) return
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
-  return { ref, width }
-}
 
 const GROUP_WORD = { day: 'ngày', week: 'tuần', month: 'tháng' } as const
 

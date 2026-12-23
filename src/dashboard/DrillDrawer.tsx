@@ -1,6 +1,5 @@
-import { useRef, type ReactNode } from 'react'
-import { Box, Drawer, IconButton, Link, Typography } from '@mui/material'
-import CloseIcon from '@mui/icons-material/Close'
+import type { ReactNode } from 'react'
+import { Box, Link } from '@mui/material'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link as RouterLink } from 'react-router-dom'
 import { formatCt, formatQty } from '../api/inventory'
@@ -31,13 +30,13 @@ import { canAccessPath } from '../auth/homePath'
 import { canAny, Permission } from '../auth/permissions'
 import { LIVE_REFRESH_MS, liveRefresh } from '../hooks/liveRefresh'
 import { productionStatusLabel } from '../orders/catalog'
-import { activeRange, drillTickets, ticketFilters, type DrillKind, type DrillSpec } from './drill'
+import { activeRange, drillTickets, ticketFilters, type DrillSpec, type OverviewDrillKind } from './drill'
+import { DrillShell } from './DrillShell'
 import { Caption, DrillView, PlaceCell, type DrillColumn, type DrillFilter } from './DrillView'
 import { daysLate, OVERDUE_ALERT_DAYS } from './overviewMetrics'
 import { dateLabel, rangeLabel } from './overviewPeriod'
 import { dayLabel, fmt, fmt1, Pill } from './overviewShared'
 import { filterShipped, summarizeShipped, type ShippedOrderItem } from './shippedOrders'
-import { useDrill } from './useDrill'
 
 type ViewProps = { spec: DrillSpec; overview?: ProductionOverview; update: (patch: Partial<DrillSpec>) => void }
 
@@ -69,11 +68,11 @@ const isKeyIn = <K extends string>(map: Record<K, string>, key: string | undefin
   key != null && key in map
 
 /** Tiêu đề và dòng phụ của ngăn, đọc thẳng từ thứ vừa bấm. */
-function heading(spec: DrillSpec): { title: string; subtitle: string } {
+function heading(spec: DrillSpec, kind: OverviewDrillKind): { title: string; subtitle: string } {
   const { from, to } = activeRange(spec)
   const range = from && to ? rangeLabel(from, to) : ''
   const stage = spec.stage ? (STAGE_NAME[spec.stage] ?? spec.stage) : ''
-  const titles: Record<DrillKind, { title: string; subtitle: string }> = {
+  const titles: Record<OverviewDrillKind, { title: string; subtitle: string }> = {
     tickets: {
       title: spec.late ? 'Phiếu quá hạn' : stage ? `Hàng ở khâu ${stage}` : 'Hàng đang trong xưởng',
       subtitle:
@@ -115,10 +114,10 @@ function heading(spec: DrillSpec): { title: string; subtitle: string } {
       subtitle: spec.month ? `Tháng ${Number(spec.month.slice(5))}/${spec.month.slice(0, 4)} · trong kỳ ${range}` : range,
     },
   }
-  return titles[spec.kind]
+  return titles[kind]
 }
 
-const VIEWS: Record<DrillKind, (props: ViewProps) => ReactNode> = {
+const VIEWS: Record<OverviewDrillKind, (props: ViewProps) => ReactNode> = {
   tickets: TicketsDrill,
   debts: DebtsDrill,
   shipments: ShipmentsDrill,
@@ -134,62 +133,18 @@ const VIEWS: Record<DrillKind, (props: ViewProps) => ReactNode> = {
   broken: BrokenDrill,
 }
 
-/** Ngăn bên phải (điện thoại: cả màn hình) liệt kê dữ liệu đứng sau con số vừa bấm. */
+const isOverviewKind = (kind: string): kind is OverviewDrillKind => kind in VIEWS
+
+/** Ngăn chi tiết của màn Tổng quan. */
 export function DrillDrawer({ overview }: { overview?: ProductionOverview }) {
-  const { spec, update, close } = useDrill()
-  // Giữ nội dung cũ trong lúc ngăn trượt ra.
-  const last = useRef(spec)
-  if (spec) last.current = spec
-  const shown = spec ?? last.current
-  const head = shown ? heading(shown) : null
-  const View = shown ? VIEWS[shown.kind] : null
-  // Bấm số khác thì dựng lại thân ngăn (xoá ô tìm, trang); đổi nút lọc thì giữ.
-  const identity = shown ? JSON.stringify({ ...shown, show: undefined, prev: undefined }) : ''
   return (
-    <Drawer
-      anchor="right"
-      open={Boolean(spec)}
-      onClose={close}
-      slotProps={{
-        paper: {
-          role: 'dialog',
-          'aria-modal': true,
-          'aria-labelledby': 'drill-title',
-          sx: { width: { xs: '100%', sm: 'min(760px, 92vw)' }, border: 0 },
-        },
+    <DrillShell
+      view={(spec, update) => {
+        if (!isOverviewKind(spec.kind)) return null
+        const View = VIEWS[spec.kind]
+        return { ...heading(spec, spec.kind), body: <View spec={spec} overview={overview} update={update} /> }
       }}
-    >
-      {shown && head && View ? (
-        <>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 1,
-              px: { xs: 2, sm: 3 },
-              py: 2,
-              borderBottom: '1px solid',
-              borderColor: 'divider',
-            }}
-          >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography id="drill-title" component="h2" sx={{ fontSize: '1.125rem', fontWeight: 700, lineHeight: 1.35 }}>
-                {head.title}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {head.subtitle}
-              </Typography>
-            </Box>
-            <IconButton onClick={close} aria-label="Đóng" edge="end">
-              <CloseIcon />
-            </IconButton>
-          </Box>
-          <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: { xs: 2, sm: 3 }, py: 2.5 }}>
-            <View key={identity} spec={shown} overview={overview} update={update} />
-          </Box>
-        </>
-      ) : null}
-    </Drawer>
+    />
   )
 }
 
