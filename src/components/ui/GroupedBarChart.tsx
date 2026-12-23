@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { Box, Stack, Tooltip, Typography } from '@mui/material'
+import { useWidth } from '../../dashboard/useWidth'
 
 export type ChartSeries = { key: string; label: string; color: string }
 
@@ -23,7 +24,7 @@ const MAX_VALUE_LABELS = 14
 const fmt = (value: number) => value.toLocaleString('vi-VN')
 
 /** Mốc trục y tròn (1, 2, 5 × 10ⁿ) để vạch lưới dễ đọc. */
-function niceMax(value: number) {
+export function niceMax(value: number) {
   if (value <= 4) return 4
   const step = 10 ** Math.floor(Math.log10(value / 4))
   for (const m of [1, 2, 2.5, 5, 10]) {
@@ -63,6 +64,8 @@ export function GroupedBarChart({
   height = 160,
   valueSeries,
   onSelect,
+  format = fmt,
+  hint = 'Bấm để xem chi tiết',
 }: {
   buckets: ChartBucket[]
   series: ChartSeries[]
@@ -71,13 +74,23 @@ export function GroupedBarChart({
   valueSeries?: string
   /** Bấm vào một mốc; `seriesKey` là cột bấm trúng, bấm vào khoảng trống của mốc thì undefined. */
   onSelect?: (bucketKey: string, seriesKey?: string) => void
+  /** Cách ghi số trên trục, đầu cột và tooltip (vd tiền rút gọn). */
+  format?: (value: number) => string
+  /** Dòng cuối tooltip khi bấm được. */
+  hint?: string
 }) {
   const max = niceMax(
     Math.max(0, ...buckets.flatMap((b) => series.map((s) => b.values[s.key] ?? 0))),
   )
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max)
-  // Nhãn trục x thưa để không chồng nhau: tối đa ~12 nhãn.
-  const labelEvery = Math.ceil(buckets.length / 12)
+  const { ref, width } = useWidth()
+  // Nhãn trục x thưa để không chồng nhau: tối đa ~12 nhãn, màn hẹp thì theo bề rộng chữ.
+  const labelWidth = Math.max(0, ...buckets.map((b) => b.label.length)) * 6.5 + 4
+  const labelEvery = Math.max(
+    1,
+    Math.ceil(buckets.length / 12),
+    width > 0 ? Math.ceil((labelWidth * buckets.length) / width) : 1,
+  )
   const hasCaption = buckets.some((b) => b.caption)
   const showValues = valueSeries != null && buckets.length <= MAX_VALUE_LABELS
 
@@ -85,7 +98,7 @@ export function GroupedBarChart({
     <Box sx={{ display: 'flex', gap: 1 }}>
       {/* Trục y */}
       <Box
-        sx={{ position: 'relative', width: Math.max(28, fmt(max).length * 7), height, flexShrink: 0, mt: hasCaption || showValues ? 2.5 : 0 }}
+        sx={{ position: 'relative', width: Math.max(28, ...ticks.map((tick) => format(tick).length * 7)), height, flexShrink: 0, mt: hasCaption || showValues ? 2.5 : 0 }}
       >
         {ticks.map((tick) => (
           <Typography
@@ -101,12 +114,12 @@ export function GroupedBarChart({
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {fmt(tick)}
+            {format(tick)}
           </Typography>
         ))}
       </Box>
 
-      <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Box ref={ref} sx={{ flex: 1, minWidth: 0 }}>
         {hasCaption ? (
           <Box sx={{ display: 'flex', height: 20, mb: 0.5 }}>
             {buckets.map((bucket) => (
@@ -155,13 +168,13 @@ export function GroupedBarChart({
                       <Stack key={s.key} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                         <ChartSwatch color={s.color} />
                         <Typography variant="caption">
-                          {s.label}: {fmt(bucket.values[s.key] ?? 0)}
+                          {s.label}: {format(bucket.values[s.key] ?? 0)}
                         </Typography>
                       </Stack>
                     ))}
                     {onSelect ? (
                       <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
-                        Bấm để xem chi tiết
+                        {hint}
                       </Typography>
                     ) : null}
                   </Box>
@@ -246,7 +259,7 @@ export function GroupedBarChart({
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
-                              {fmt(value)}
+                              {format(value)}
                             </Typography>
                           ) : null}
                         </Box>
