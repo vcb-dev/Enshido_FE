@@ -213,8 +213,10 @@ export type StageEntry = {
   silverRecoveredWeight: string | null
   /** Nguội / Vào đá: SL hàng lỗi, S999 thừa; thủ kho xác nhận (null = chưa) rồi mới nhập kho. */
   defectQty: number | null
-  /** Lý do hàng lỗi QC ghi lúc nhận lại. */
+  /** Lý do hàng lỗi QC ghi lúc nhận lại: "Tên loại — ghi chú". */
   defectReason?: string | null
+  /** Loại lỗi trong Danh mục; null = lượt ghi trước 2026-12-23. */
+  defectTypeId?: string | null
   scrapS999Weight: string | null
   /** Bạc thu hồi thừa (g) QC cân — nhập mã Bạc thu hồi A00189, không vào S925. */
   scrapRecoveredWeight: string | null
@@ -691,7 +693,9 @@ export type ReturnPayload = {
   }>
   /** Nguội / Vào đá của phiếu con: SL hàng lỗi QC tách ra. */
   defectQty?: number | null
-  /** Lý do hàng lỗi (tuỳ chọn; bắt buộc khi lỗi hết ở khâu không qua thủ kho). */
+  /** Loại lỗi — bắt buộc khi có hàng lỗi. */
+  defectTypeId?: string | null
+  /** Ghi chú thêm về lỗi (tuỳ chọn). */
   defectReason?: string | null
   /** Nguội / Vào đá: TL nguyên liệu thừa S999 (g). */
   scrapS999Weight?: string | null
@@ -1554,7 +1558,8 @@ export type ProductionOverview = {
   period: { from: string; to: string; groupBy: OverviewGroup; previousFrom: string; previousTo: string }
   kpis: {
     /** Số hiện tại. */
-    inShop: { qty: number; openTickets: number }
+    /** Số hiện tại; `trend` theo số lưu hằng ngày (null = mốc chưa lưu), `since` là ngày đầu có lưu. */
+    inShop: { qty: number; openTickets: number; trend: (number | null)[]; since: string | null }
     /** Trong kỳ. Kế hoạch = tổng SL các lệnh có hạn giao trong kỳ. */
     finished: { qty: number; planQty: number; previousQty: number; previousPlanQty: number }
     /** Số hiện tại — hạn giao trước hôm nay. */
@@ -1575,12 +1580,66 @@ export type ProductionOverview = {
     /** Thành phẩm của mốc cùng vị trí ở kỳ trước. */
     previousActual: number
   }[]
+  /** Lượt QC hôm nay có hàng lỗi hoặc phải làm lại. */
+  qcFailedToday: number
+  /** Đơn quá hạn giao mà chưa xuất đủ — số hiện tại; `trend` là số đơn nợ cuối mỗi mốc của kỳ. */
+  debts: {
+    count: number
+    lateCount: number
+    lateDays: number
+    /** Đơn đến hạn trong `dueSoonDays` ngày tới, chưa xuất đủ. */
+    dueSoon: number
+    dueSoonDays: number
+    trend: number[]
+    items: OverviewDebt[]
+  }
+  /** Phiếu xuất trong kỳ (theo ngày xuất, kể cả phiếu chờ kế toán) và kỳ trước. */
+  shipments: {
+    orders: number
+    qty: number
+    previousOrders: number
+    previousQty: number
+    trend: { key: string; start: string; end: string; qty: number; orders: number; previousQty: number }[]
+    recent: ShippedOrdersReport['items']
+  }
+  /** Phiếu sửa chữa chưa trả đủ — số hiện tại; `trend` theo mốc của kỳ. */
+  repairs: { openSlips: number; openQty: number; trend: number[] }
+  /** Hàng lỗi trong kỳ; `checked` = SL đạt + SL lỗi, khâu lỗi nhiều nhất lên đầu. */
+  defects: {
+    defect: number
+    checked: number
+    stages: { stage: 'CASTING' | StageCode; label: string; defect: number; checked: number }[]
+    /** SL lỗi theo loại, nhiều nhất lên đầu; `id` null = chưa phân loại, luôn nằm cuối. */
+    types: { id: string | null; name: string; qty: number }[]
+    recent: {
+      id: string
+      day: string
+      stageLabel: string
+      code: string
+      isTicket: boolean
+      qty: number
+      reason: string | null
+    }[]
+  }
   materials: {
     silverAtWorkersG: string
     stonesHeldG: string
     pendingKeeperConfirm: number
   }
   tickets: OverviewTicket[]
+}
+
+export type OverviewDebt = {
+  key: string
+  code: string
+  /** Lệnh đang giữ hàng ở khâu chậm nhất — để mở chi tiết. */
+  orderCode: string
+  productName: string
+  stageLabel: string
+  orderedQty: number
+  owedQty: number
+  dueDate: string
+  daysLate: number
 }
 
 /** `from` / `to` YYYY-MM-DD tính cả hai đầu; bỏ trống = 7 ngày gần nhất theo ngày. */

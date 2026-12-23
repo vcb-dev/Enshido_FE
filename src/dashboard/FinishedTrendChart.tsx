@@ -6,7 +6,7 @@ import { fmt, OverviewCard, OVERVIEW_COLOR } from './overviewShared'
 const SERIES = [
   { key: 'actual', label: 'Thực tế', color: OVERVIEW_COLOR.actual },
   { key: 'plan', label: 'Kế hoạch', color: OVERVIEW_COLOR.plan },
-  { key: 'previousActual', label: 'Kỳ trước', color: '#c9b79c' },
+  { key: 'previousActual', label: 'Kỳ trước', color: OVERVIEW_COLOR.previous },
 ]
 
 const GROUP_WORD = { day: 'ngày', week: 'tuần', month: 'tháng' } as const

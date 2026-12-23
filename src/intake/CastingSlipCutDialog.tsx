@@ -23,7 +23,8 @@ import {
 } from '../api/castingSlips'
 import type { OrderImage } from '../api/productionOrders'
 import { formatQty } from '../api/inventory'
-import { DialogForm, FormQtyField, FormTextField } from '../components/ui'
+import { DialogForm, FormQtyField } from '../components/ui'
+import { FormDefectType } from '../orders/FormDefectType'
 import { FormImageField } from '../orders/FormImageField'
 
 type LineValues = {
@@ -32,6 +33,7 @@ type LineValues = {
   weight: string
   /** Số sp đúc hỏng — trống = 0. Lưu xong BE tạo lệnh bù đi lại từ bước sáp. */
   defectQty: string
+  defectTypeId: string
   defectNote: string
   images: OrderImage[]
 }
@@ -106,6 +108,7 @@ function defaultValues(slip: CastingSlip): SlipValues {
       intakeOrderId: line.intakeOrderId,
       qty: String(line.qty),
       defectQty: '',
+      defectTypeId: '',
       defectNote: '',
       weight:
         tree > 0 && waxTotal > 0
@@ -283,7 +286,13 @@ export function CastingSlipsCutDialog({
                 intakeOrderId: line.intakeOrderId,
                 qty: Number(line.qty),
                 weightGram: gram(line.weight, false)!,
-                ...(defectQty ? { defectQty, ...(note ? { defectNote: note } : {}) } : {}),
+                ...(defectQty
+                  ? {
+                      defectQty,
+                      ...(line.defectTypeId ? { defectTypeId: line.defectTypeId } : {}),
+                      ...(note ? { defectNote: note } : {}),
+                    }
+                  : {}),
                 images: toImages(line.images),
               }
             })
@@ -427,14 +436,10 @@ export function CastingSlipsCutDialog({
                       </Stack>
                       {defect ? (
                         <>
-                          <FormTextField<Values>
-                            name={`slips.${slipIndex}.lines.${index}.defectNote`}
-                            label="Lý do lỗi đúc"
-                            placeholder="Rỗ khí, thiếu kim loại…"
-                            size="small"
-                            fullWidth
+                          <FormDefectType<Values>
+                            typeName={`slips.${slipIndex}.lines.${index}.defectTypeId`}
+                            noteName={`slips.${slipIndex}.lines.${index}.defectNote`}
                             disabled={busy}
-                            rules={{ maxLength: { value: 500, message: 'Tối đa 500 ký tự' } }}
                           />
                           <Typography variant="body2" color="error">
                             Lưu xong tạo lệnh bù {defect} sp cho {order.code}, đi lại từ bước sáp.
