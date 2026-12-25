@@ -348,6 +348,7 @@ function aggregateEntries(stage: StageCode, entries: StageEntry[]): StageEntry {
     defectQty: done ? sumCounts(entries.map((entry) => entry.defectQty)) : null,
     scrapS999Weight: done ? sumWeights(entries.map((entry) => entry.scrapS999Weight)) : null,
     scrapRecoveredWeight: done ? sumWeights(entries.map((entry) => entry.scrapRecoveredWeight)) : null,
+    copperRecoveredWeight: done ? sumWeights(entries.map((entry) => entry.copperRecoveredWeight ?? null)) : null,
     confirmedAt: null,
     confirmedByName: null,
     kcsRevisionCount: 0,

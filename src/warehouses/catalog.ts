@@ -196,6 +196,7 @@ const STOCK_PROFILES: Record<string, StockProfile> = {
     showGramQty: true,
     weightOnly: true,
     fixedMaterials: true,
+    unitNames: ['gram'],
     typeLabel: 'Chất loại',
     noun: 'BTP',
     nameLabel: 'Tên BTP',
@@ -205,7 +206,7 @@ const STOCK_PROFILES: Record<string, StockProfile> = {
     inboundLabel: 'Nhập BTP',
     outboundLabel: 'Xuất BTP',
     searchPlaceholder: 'Tìm tên BTP hoặc mã…',
-    emptyText: 'Chưa có hàng tồn. Nhập BTP S925 / S999 ở tab Nhập.',
+    emptyText: 'Chưa có hàng tồn. Bấm Nhập tồn BTP để nhập.',
     emptyFiltered: 'Không có BTP khớp bộ lọc.',
   },
   // Vật tư tiêu hao không có hình dạng / màu / vị trí kệ.
@@ -384,6 +385,9 @@ export function warehouseByCode(code: string) {
 export function stockWarehouseCode(warehouse: WarehouseDef) {
   return warehouse.code
 }
+
+/** State của link sang tab Nhập: mở sẵn form nhập (nút "Nhập tồn BTP" ở tab Tồn). */
+export const OPEN_INBOUND_FORM = { openInboundForm: true } as const
 
 export function warehousePath(warehouse: WarehouseDef, section?: WarehouseSectionCode) {
   if (warehouse.sections) {

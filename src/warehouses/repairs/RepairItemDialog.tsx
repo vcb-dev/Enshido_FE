@@ -242,7 +242,7 @@ function ChoiceGroup<V extends string>({
  * Khách gửi lên sửa — thêm / sửa phần khách. Thêm mới là một phiếu sửa: ngày, loại hàng, số phiếu
  * sửa, người gửi dùng chung, bấm "+" để gom nhiều mã sản phẩm — lưu ra mỗi mã một dòng cùng số
  * phiếu. Sửa thì chỉ một dòng. Phần thủ kho tách riêng ở RepairConfirmDialog. Khách không chọn
- * VPC / VCB — lấy theo tài khoản; thủ kho nhập hộ thì chọn.
+ * VPC / VCB — lấy theo tài khoản; xưởng tự lên phiếu (đơn sửa gấp, đội sửa chữa nghỉ) thì chọn.
  */
 export function RepairItemDialog({
   open,
@@ -389,7 +389,7 @@ export function RepairItemDialog({
     onSuccess: (count) => {
       const suffix = count > 1 ? ` (${count} mã)` : ''
       toast.success(
-        item ? 'Đã lưu hàng sửa chữa' : keeper ? `Đã thêm hàng sửa chữa${suffix}` : `Đã gửi hàng sửa chữa${suffix}`,
+        item ? 'Đã lưu hàng sửa chữa' : keeper ? `Đã lên phiếu sửa${suffix}` : `Đã gửi hàng sửa chữa${suffix}`,
       )
       void queryClient.invalidateQueries({ queryKey: ['repairs'] })
       onClose()
@@ -402,7 +402,7 @@ export function RepairItemDialog({
   return (
     <Dialog open={open} onClose={onClose} fullScreen={fullScreen} fullWidth maxWidth={multi ? "md" : "sm"}>
       <DialogTitle>
-        {item ? 'Sửa phần khách gửi sửa' : keeper ? 'Khách gửi sửa — thủ kho nhập hộ' : 'Gửi hàng sửa chữa'}
+        {item ? 'Sửa phần khách gửi sửa' : keeper ? 'Lên phiếu sửa — xưởng tự lập' : 'Gửi hàng sửa chữa'}
       </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
@@ -553,7 +553,7 @@ export function RepairItemDialog({
           />
           <Typography variant="caption" color="text.secondary">
             {keeper
-              ? 'Phần thủ kho (SL trả, ngày trả, người ký, note) nhập ở nút Xác nhận trên từng dòng.'
+              ? 'Khách đã chọn sẽ thấy phiếu này. Phần thủ kho (SL trả, ngày trả, người ký, note) nhập ở nút Nhận hàng / Trả hàng trên từng dòng.'
               : 'Sau khi thủ kho nhận hàng thì không sửa / xoá được nữa.'}
           </Typography>
           {item ? (
@@ -566,7 +566,7 @@ export function RepairItemDialog({
       <DialogActions>
         <Button onClick={onClose}>Huỷ</Button>
         <Button variant="contained" disabled={!ready || save.isPending} loading={save.isPending} onClick={() => save.mutate()}>
-          {item ? 'Lưu' : keeper ? 'Thêm' : 'Gửi'}
+          {item ? 'Lưu' : keeper ? 'Lên phiếu' : 'Gửi'}
           {creating && multi ? ` ${lines.length} mã` : ''}
         </Button>
       </DialogActions>

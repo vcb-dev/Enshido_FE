@@ -17,7 +17,14 @@ import {
 import type { StageEntry } from '../api/productionOrders'
 import { formatCt, formatQty } from '../api/inventory'
 import { type OrderMetalType } from '../api/intakeOrders'
-import { metalOf, metalWord, recoveredMaterialName, singleRecoveryMetal, useMetalTypes } from '../api/metalTypes'
+import {
+  COPPER_RECOVERED_NAME,
+  metalOf,
+  metalWord,
+  recoveredMaterialName,
+  singleRecoveryMetal,
+  useMetalTypes,
+} from '../api/metalTypes'
 import { defectScopeText, formatDateShort, SILVER_LOSS_LIMITS, STAGE_LABEL } from './catalog'
 import { stone3dMismatch, stone3dShare, stoneReturnPreview } from './stoneReturn'
 import { Stone3dMismatchAlert } from './Stone3dMismatchAlert'
@@ -112,6 +119,13 @@ export function KeeperConfirmDialog({
           weight: formatQty(entry.scrapRecoveredWeight ?? '0'),
           warehouse: gold ? recoveredWarehouse : silverScrapWarehouse,
           show: Number(entry.scrapRecoveredWeight ?? 0) > 0,
+        },
+        {
+          label: 'Đồng thu hồi',
+          qty: '—',
+          weight: formatQty(entry.copperRecoveredWeight ?? '0'),
+          warehouse: `Kho NVL (${COPPER_RECOVERED_NAME})`,
+          show: Number(entry.copperRecoveredWeight ?? 0) > 0,
         },
       ]
     : []

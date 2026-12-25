@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Box, Button, Dialog, Paper, Stack, Autocomplete, TextField } from '@mui/material'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useWatch, Controller } from 'react-hook-form'
@@ -106,7 +107,16 @@ export function StockInboundPanel({ warehouseCode }: { warehouseCode: string }) 
   const queryClient = useQueryClient()
   const dialog = useCrudDialog<InboundRow>()
   // Tách sẵn các callback ổn định để useMemo cột không chạy lại mỗi render.
-  const { openView, openEdit } = dialog
+  const { openView, openEdit, openCreate } = dialog
+  // Bấm "Nhập tồn BTP" ở tab Tồn sang đây thì mở sẵn form; xoá state để tải lại / quay lại không mở nữa.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const openFormRequested = Boolean((location.state as { openInboundForm?: boolean } | null)?.openInboundForm)
+  useEffect(() => {
+    if (!openFormRequested) return
+    openCreate()
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+  }, [openFormRequested, openCreate, navigate, location.pathname, location.search])
   const table = useTableParams({
     pageSize: 8,
     filters: { ...CATALOG_FILTER_DEFAULTS, supplierId: '', enteredBy: '', unit: '', color: '' },
