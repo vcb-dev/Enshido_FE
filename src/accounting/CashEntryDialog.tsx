@@ -12,7 +12,7 @@ import {
 } from '../api/accounting'
 import { CrudDialogShell, DateField, FormMoneyField, FormRow, FormSelect, FormTextField, useAppForm } from '../components/ui'
 import { todayKey } from '../dashboard/lossReport'
-import { CASH_CATEGORIES, moneyShort } from './accounting'
+import { CASH_CATEGORIES, isLegacy, moneyShort } from './accounting'
 
 type Values = {
   entryDate: string
@@ -23,14 +23,15 @@ type Values = {
   editReason?: string
 }
 
-const OPTIONS = CASH_CATEGORIES.map((item) => ({
+const OPTIONS = CASH_CATEGORIES.filter((item) => !item.legacy).map((item) => ({
   value: item.value,
   label: `${item.income ? 'Thu' : 'Chi'}: ${item.label}`,
 }))
 
 const valuesOf = (entry: CashEntry | null): Values => ({
   entryDate: entry?.entryDate ?? todayKey(),
-  category: entry?.category ?? '',
+  // Khoản mục cũ không dùng nữa: sửa thì phải chọn lại.
+  category: entry && !isLegacy(entry.category) ? entry.category : '',
   amount: entry ? String(entry.amount) : '',
   description: entry?.description ?? '',
   partnerName: entry?.partnerName ?? '',
@@ -84,8 +85,8 @@ export function CashEntryDialog({ open, entry, onClose }: { open: boolean; entry
       editLog={entry ? { entityType: 'cash_entry', entityId: entry.id } : undefined}
     >
       <Typography variant="body2" color="text.secondary">
-        Tiền bán hàng và tiền mua NVL, vật tư, dụng cụ đã tự tính từ phiếu xuất và phiếu nhập kho. Ghi thêm ở đây sẽ bị
-        tính hai lần.
+        Tiền bán hàng, tiền sửa chữa và tiền mua NVL, vật tư, dụng cụ đã tự tính từ phiếu xuất, Kho sửa chữa và phiếu
+        nhập kho. Ghi thêm ở đây sẽ bị tính hai lần.
       </Typography>
       <FormRow>
         <FormSelect name="category" control={control} label="Khoản mục" options={OPTIONS} required size="small" fullWidth />

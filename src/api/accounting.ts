@@ -1,4 +1,5 @@
 import { apiFetch } from './auth'
+import type { RepairSource } from './repairs'
 
 const BASE = '/accounting'
 
@@ -41,6 +42,8 @@ export type AccountingOverview = {
     others: AmountRow<ExpenseCategory>[]
     noSupplier: { count: number; amount: number }
   }
+  /** Hàng sửa đã trả, có tiền mà chưa ghi ngày trả — chưa tính vào kỳ nào. */
+  undatedRepairs: { count: number; amount: number }
   trend: { month: string; income: number; expense: number }[]
   shipments: {
     amount: number
@@ -69,6 +72,21 @@ export type AccountingShipment = {
   amount: number
   /** Có dòng chưa nhập giá. */
   unpriced: boolean
+}
+
+/** Hàng sửa đã trả, tiền lấy từ Kho sửa chữa. */
+export type AccountingRepair = {
+  id: string
+  /** Ngày trả hàng. */
+  day: string
+  source: RepairSource
+  ticketCode: string | null
+  productCode: string | null
+  productName: string | null
+  content: string
+  /** SL trả. */
+  qty: number
+  amount: number
 }
 
 export type AccountingPurchase = {
@@ -142,6 +160,7 @@ export function getAccountingOverviewApi(unit: AccountingUnit, date: string) {
   return apiFetch<AccountingOverview>(`${BASE}/overview?${new URLSearchParams({ unit, date })}`)
 }
 export const getAccountingShipmentsApi = (r: Range) => apiFetch<AccountingShipment[]>(`${BASE}/shipments${range(r)}`)
+export const getAccountingRepairsApi = (r: Range) => apiFetch<AccountingRepair[]>(`${BASE}/repairs${range(r)}`)
 export const getAccountingPurchasesApi = (r: Range) => apiFetch<AccountingPurchase[]>(`${BASE}/purchases${range(r)}`)
 export const getAccountingStockApi = (r: Range) => apiFetch<AccountingStockRow[]>(`${BASE}/stock${range(r)}`)
 export const getAccountingMovementsApi = (r: Range) => apiFetch<AccountingMovement[]>(`${BASE}/movements${range(r)}`)

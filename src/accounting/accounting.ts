@@ -15,7 +15,7 @@ export const ACCOUNTING_COLOR = {
 
 export const INCOME_SOURCE: Record<IncomeSource, { label: string; color: string }> = {
   PRODUCTION: { label: 'Doanh thu sản xuất', color: ACCOUNTING_COLOR.income },
-  REPAIR: { label: 'Doanh thu gia công, sửa chữa', color: ACCOUNTING_COLOR.repair },
+  REPAIR: { label: 'Doanh thu sửa chữa', color: ACCOUNTING_COLOR.repair },
   OTHER: { label: 'Doanh thu khác', color: ACCOUNTING_COLOR.other },
 }
 
@@ -27,8 +27,12 @@ export const PURCHASE_LABEL: Record<PurchaseGroup, string> = {
   OTHER: 'Vàng, đồng, BTP và NVL khác',
 }
 
-export const CASH_CATEGORIES: { value: CashCategory; label: string; income: boolean }[] = [
-  { value: 'REPAIR_INCOME', label: 'Gia công, sửa chữa', income: true },
+/**
+ * `legacy`: khoản cũ, không ghi mới và không tính doanh thu — tiền sửa chữa nay lấy từ Kho sửa chữa, cộng
+ * thêm khoản ghi tay sẽ tính hai lần.
+ */
+export const CASH_CATEGORIES: { value: CashCategory; label: string; income: boolean; legacy?: boolean }[] = [
+  { value: 'REPAIR_INCOME', label: 'Gia công, sửa chữa (cũ)', income: true, legacy: true },
   { value: 'STONE_SALE', label: 'Bán đá', income: true },
   { value: 'OTHER_INCOME', label: 'Thu khác', income: true },
   { value: 'RENT', label: 'Mặt bằng', income: false },
@@ -41,8 +45,9 @@ export const cashLabel = (value: CashCategory) => categoryOf(value).label
 export const isIncome = (value: CashCategory) => categoryOf(value).income
 export const isExpenseCategory = (value: CashCategory): value is ExpenseCategory => !isIncome(value)
 
-/** Khoản thu ghi tay nằm ở nguồn doanh thu nào — khớp cách cộng của server. */
-export const incomeSourceOf = (value: CashCategory): IncomeSource => (value === 'REPAIR_INCOME' ? 'REPAIR' : 'OTHER')
+export const isLegacy = (value: CashCategory) => Boolean(categoryOf(value).legacy)
+/** Khoản thu ghi tay được cộng vào Doanh thu khác — khớp cách cộng của server. */
+export const isCountedIncome = (value: CashCategory) => isIncome(value) && !isLegacy(value)
 
 // ——— Số tiền ———
 

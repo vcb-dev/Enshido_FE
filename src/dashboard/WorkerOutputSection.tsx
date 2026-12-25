@@ -173,9 +173,14 @@ export function WorkerOutputSection({ today }: { today: string }) {
               </TableBody>
             </Table>
           </TableContainer>
-          <Box sx={{ mt: 1.5 }}>
+          <Stack direction="row" sx={{ mt: 1.5, columnGap: 3, rowGap: 1, flexWrap: 'wrap' }}>
+            <CardLink
+              to={`/?${new URLSearchParams({ tab: 'worker-orders', month, ...(selected ? { worker: selected } : {}) })}`}
+            >
+              Xem từng đơn thợ đã làm
+            </CardLink>
             <CardLink to="/loss-report">Mở báo cáo hao hụt theo tuần</CardLink>
-          </Box>
+          </Stack>
         </Box>
       )}
     </OverviewCard>

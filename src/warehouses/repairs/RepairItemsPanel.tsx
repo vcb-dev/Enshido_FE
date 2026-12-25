@@ -32,7 +32,7 @@ import { useWarehousePeriod } from '../warehousePeriod'
 import { RepairBulkReturnDialog } from './RepairBulkReturnDialog'
 import { RepairConfirmDialog, type RepairConfirmMode } from './RepairConfirmDialog'
 import { RepairItemDialog } from './RepairItemDialog'
-import { repairInPeriod } from './repairPeriod'
+import { repairInPeriod, repairReturnedInPeriod } from './repairPeriod'
 
 const numCell = { fontVariantNumeric: 'tabular-nums' as const, whiteSpace: 'nowrap' as const }
 
@@ -343,8 +343,11 @@ export function RepairItemsPanel() {
             ? []
             : [
                 {
-                  label: 'Thành tiền sửa',
-                  value: `${formatMoney(String(sum((row) => row.totalAmount ?? 0)))} đ`,
+                  // Bảng còn hiện hàng kỳ trước chưa trả hết, nên tiền phải tính theo ngày trả.
+                  label: 'Thành tiền sửa (trả trong kỳ)',
+                  value: `${formatMoney(
+                    String(sum((row) => (repairReturnedInPeriod(row, period) ? (row.totalAmount ?? 0) : 0))),
+                  )} đ`,
                   tone: 'neutral' as const,
                 },
               ]),

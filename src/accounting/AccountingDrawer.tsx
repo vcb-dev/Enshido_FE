@@ -5,6 +5,7 @@ import { Link as RouterLink } from 'react-router-dom'
 import {
   getAccountingMovementsApi,
   getAccountingPurchasesApi,
+  getAccountingRepairsApi,
   getAccountingScrapsApi,
   getAccountingShipmentsApi,
   getAccountingStockApi,
@@ -25,7 +26,7 @@ import {
   cashLabel,
   grams,
   INCOME_SOURCE,
-  incomeSourceOf,
+  isCountedIncome,
   isExpenseCategory,
   isIncome,
   moneyFull,
@@ -56,7 +57,7 @@ const stockName = (spec: DrillSpec) =>
   (spec.status && SILVER_NAME[spec.status as SilverRow]) || GROUP_NAME[spec.type ?? ''] || 'Vật tư'
 
 const TITLES: Record<AccountingDrillKind, (spec: DrillSpec) => { title: string; note: string }> = {
-  income: () => ({ title: 'Doanh thu', note: 'phiếu xuất đã xác nhận và khoản thu trong sổ' }),
+  income: () => ({ title: 'Doanh thu', note: 'phiếu xuất, hàng sửa đã trả và khoản thu trong sổ' }),
   expense: () => ({ title: 'Chi phí', note: 'phiếu nhập mua hàng và khoản chi trong sổ' }),
   sales: () => ({ title: 'Phiếu xuất thành phẩm', note: 'theo ngày xuất trên phiếu' }),
   stock: (spec) => ({ title: `Tồn ${lowerFirst(stockName(spec))}`, note: 'từng mã trong kho' }),
@@ -108,15 +109,12 @@ function useRangeQuery<T>(name: string, spec: DrillSpec, api: (range: { from: st
   }
 }
 
-/** Hai nguồn ghép một danh sách: chỉ hiện khi đủ cả hai, không để tổng thiếu một nửa. */
-function both(a: ReturnType<typeof useRangeQuery>, b: ReturnType<typeof useRangeQuery>) {
+/** Nhiều nguồn ghép một danh sách: chỉ hiện khi đủ hết, không để tổng thiếu một phần. */
+function joined(...queries: ReturnType<typeof useRangeQuery>[]) {
   return {
-    loading: a.loading || b.loading,
-    error: a.error ?? b.error,
-    onRetry: () => {
-      a.onRetry()
-      b.onRetry()
-    },
+    loading: queries.some((query) => query.loading),
+    error: queries.find((query) => query.error)?.error ?? null,
+    onRetry: () => queries.forEach((query) => query.onRetry()),
   }
 }
 
@@ -204,25 +202,42 @@ const LEDGER_LINK = { to: '/accounting?tab=ledger', label: 'Mở sổ thu chi' }
 
 function IncomeDrill(props: ViewProps) {
   const sales = useRangeQuery('shipments', props.spec, getAccountingShipmentsApi)
+  const repairs = useRangeQuery('repairs', props.spec, getAccountingRepairsApi)
   const cash = useRangeQuery('entries', props.spec, getCashEntriesApi)
   const rows: MoneyRow[] = [
-    ...(sales.data ?? [])
-      .filter((row) => !row.pendingApproval)
-      .map((row) => ({
-        id: row.code,
-        day: row.day,
-        group: 'PRODUCTION',
-        title: <ShipmentLink code={row.code} />,
-        detail: [row.customerName, row.orderCodes.join(', '), `${fmt(row.qty)} sp`].filter(Boolean).join(' · '),
-        amount: row.amount,
-        search: [row.code],
-      })),
+    ...(sales.data ?? []).map((row) => ({
+      id: row.code,
+      day: row.day,
+      group: 'PRODUCTION',
+      title: <ShipmentLink code={row.code} />,
+      detail: [
+        row.customerName,
+        row.orderCodes.join(', '),
+        `${fmt(row.qty)} sp`,
+        row.pendingApproval ? 'chờ kế toán xác nhận' : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      amount: row.amount,
+      search: [row.code],
+    })),
+    ...(repairs.data ?? []).map((row) => ({
+      id: row.id,
+      day: row.day,
+      group: 'REPAIR',
+      title: [row.productCode, row.productName].filter(Boolean).join(' · '),
+      detail: [row.source, row.ticketCode ? `phiếu ${row.ticketCode}` : null, `${fmt(row.qty)} sp`, row.content]
+        .filter(Boolean)
+        .join(' · '),
+      amount: row.amount,
+      search: [row.productCode, row.productName],
+    })),
     ...(cash.data ?? [])
-      .filter((row) => isIncome(row.category))
+      .filter((row) => isCountedIncome(row.category))
       .map((row) => ({
         id: row.id,
         day: row.entryDate,
-        group: incomeSourceOf(row.category),
+        group: 'OTHER',
         title: row.description,
         detail: [cashLabel(row.category), row.partnerName].filter(Boolean).join(' · '),
         amount: row.amount,
@@ -233,11 +248,15 @@ function IncomeDrill(props: ViewProps) {
   return (
     <MoneyDrill
       {...props}
-      {...both(sales, cash)}
+      {...joined(sales, repairs, cash)}
       rows={rows}
       options={(Object.keys(INCOME_SOURCE) as IncomeSource[]).map((value) => ({ value, label: label[value] }))}
       empty="Không có khoản thu nào."
-      links={[{ to: '/warehouses/thanh-pham/outbound', label: 'Mở phiếu xuất kho' }, LEDGER_LINK]}
+      links={[
+        { to: '/warehouses/thanh-pham/outbound', label: 'Mở phiếu xuất kho' },
+        { to: '/warehouses/sua-chua', label: 'Mở Kho sửa chữa' },
+        LEDGER_LINK,
+      ]}
     />
   )
 }
@@ -284,7 +303,7 @@ function ExpenseDrill(props: ViewProps) {
   return (
     <MoneyDrill
       {...props}
-      {...both(bought, cash)}
+      {...joined(bought, cash)}
       rows={rows}
       options={groups.flatMap((value) => {
         const label = nameOf(value)

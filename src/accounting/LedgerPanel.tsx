@@ -7,7 +7,7 @@ import { confirmDialog, RowActions } from '../components/ui'
 import { Caption, DrillView } from '../dashboard/DrillView'
 import { dateLabel, rangeLabel } from '../dashboard/overviewPeriod'
 import { OverviewCard } from '../dashboard/overviewShared'
-import { cashLabel, isIncome, moneyFull, moneyShort } from './accounting'
+import { cashLabel, isCountedIncome, isIncome, isLegacy, moneyFull, moneyShort } from './accounting'
 
 type Show = 'all' | 'in' | 'out'
 
@@ -40,12 +40,12 @@ export function LedgerPanel({ from, to, onEdit }: { from: string; to: string; on
 
   const all = query.data ?? []
   const rows = all.filter((row) => show === 'all' || isIncome(row.category) === (show === 'in'))
-  const total = (income: boolean) =>
-    all.reduce((sum, row) => (isIncome(row.category) === income ? sum + row.amount : sum), 0)
+  const total = (match: (category: CashEntry['category']) => boolean) =>
+    all.reduce((sum, row) => (match(row.category) ? sum + row.amount : sum), 0)
   return (
     <OverviewCard
       title="Sổ thu chi"
-      subtitle={`${rangeLabel(from, to)} · khoản ghi tay, ngoài phiếu xuất và phiếu nhập kho`}
+      subtitle={`${rangeLabel(from, to)} · khoản ghi tay, ngoài phiếu xuất, hàng sửa chữa và phiếu nhập kho`}
     >
       <DrillView<CashEntry>
         loading={query.isPending || query.isPlaceholderData}
@@ -64,8 +64,8 @@ export function LedgerPanel({ from, to, onEdit }: { from: string; to: string; on
           },
         ]}
         summary={[
-          { label: 'Thu', value: moneyShort(total(true)) },
-          { label: 'Chi', value: moneyShort(total(false)) },
+          { label: 'Thu', value: moneyShort(total(isCountedIncome)) },
+          { label: 'Chi', value: moneyShort(total((category) => !isIncome(category))) },
         ]}
         rows={rows}
         rowKey={(row) => row.id}
@@ -78,6 +78,9 @@ export function LedgerPanel({ from, to, onEdit }: { from: string; to: string; on
               <>
                 {row.description}
                 <Caption>{[cashLabel(row.category), row.partnerName].filter(Boolean).join(' · ')}</Caption>
+                {isLegacy(row.category) ? (
+                  <Caption>Không tính doanh thu, tiền sửa chữa đã lấy từ Kho sửa chữa</Caption>
+                ) : null}
               </>
             ),
           },
