@@ -58,7 +58,7 @@ export function ShipmentValueCard({ data }: { data: AccountingOverview }) {
         <Tile
           to={shipments.pendingCount ? { ...whole, show: 'pending' } : null}
           label="Chờ kế toán xác nhận"
-          note={shipments.pendingCount ? `${fmt(shipments.pendingCount)} phiếu, chưa tính vào doanh thu` : 'Không có phiếu nào'}
+          note={shipments.pendingCount ? `${fmt(shipments.pendingCount)} phiếu, đã tính vào doanh thu` : 'Không có phiếu nào'}
         >
           <BigMoney
             value={shipments.pendingAmount}

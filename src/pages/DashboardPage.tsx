@@ -25,6 +25,7 @@ import { ShipmentsSection } from '../dashboard/ShipmentsSection'
 import { StageBoard } from '../dashboard/StageBoard'
 import { WatchTicketsTable } from '../dashboard/WatchTicketsTable'
 import { BrokenStonePanel } from '../dashboard/BrokenStonePanel'
+import { WorkerOrdersPanel } from '../dashboard/WorkerOrdersPanel'
 import { WorkerOutputSection } from '../dashboard/WorkerOutputSection'
 import { WorkerPerformancePanel } from '../dashboard/WorkerPerformancePanel'
 import { ShippedOrdersPanel } from '../dashboard/ShippedOrdersPanel'
@@ -34,6 +35,7 @@ const TABS = [
   { value: 'overview', label: 'Tổng quan', subtitle: 'Bấm vào số hoặc biểu đồ để xem dữ liệu chi tiết' },
   { value: 'tracking', label: 'Theo dõi phiếu', subtitle: 'Phiếu đang trong xưởng, vật tư ngoài kho, thành phẩm nhập kho' },
   { value: 'workers', label: 'Hiệu suất thợ', subtitle: 'Số đơn / sản phẩm mỗi thợ làm xong ở từng khâu' },
+  { value: 'worker-orders', label: 'Đơn theo thợ', subtitle: 'Trong tháng mỗi thợ làm những đơn nào, số lượng và hao hụt từng đơn' },
   { value: 'broken-stones', label: 'Đá vỡ', subtitle: 'Đá thợ làm vỡ ở Vào đá theo thợ / tháng' },
   { value: 'shipped', label: 'Đơn hàng xuất', subtitle: 'Đơn hàng xưởng đã xuất theo thời gian chọn' },
 ] as const
@@ -44,7 +46,9 @@ export function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const allowed = Boolean(user && can(user, Permission.SCREEN_DASHBOARD) && !isWorkerOnly(user))
   const tabParam = searchParams.get('tab')
-  const current = TABS.find((item) => item.value === tabParam) ?? TABS[0]
+  // Có hao hụt từng thợ nên chỉ thủ kho / kế toán / admin xem, như Báo cáo hao hụt.
+  const tabs = TABS.filter((item) => item.value !== 'worker-orders' || canSeeLossReport(user))
+  const current = tabs.find((item) => item.value === tabParam) ?? TABS[0]
   const tab: DashboardTab = current.value
   const filter = TICKET_FILTERS.find((value) => value === searchParams.get('filter')) ?? 'all'
   const [period, setPeriod] = useState(defaultPeriod)
@@ -100,13 +104,15 @@ export function DashboardPage() {
         allowScrollButtonsMobile
         sx={{ borderBottom: 1, borderColor: 'divider', minHeight: 40 }}
       >
-        {TABS.map((item) => (
+        {tabs.map((item) => (
           <Tab key={item.value} value={item.value} label={item.label} sx={{ minHeight: 40 }} />
         ))}
       </Tabs>
 
       {tab === 'workers' ? (
         <WorkerPerformancePanel />
+      ) : tab === 'worker-orders' ? (
+        <WorkerOrdersPanel />
       ) : tab === 'broken-stones' ? (
         <BrokenStonePanel />
       ) : tab === 'shipped' ? (

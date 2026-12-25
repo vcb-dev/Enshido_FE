@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bucketLabel,
   change,
-  incomeSourceOf,
+  isCountedIncome,
   isDayKey,
   moneyShort,
   periodLabel,
@@ -59,8 +59,9 @@ it('kỳ trước bằng 0 thì không tính phần trăm', () => {
   expect(change(108, 100)).toBe(8)
 })
 
-it('bán đá và thu khác cùng vào Doanh thu khác', () => {
-  expect(incomeSourceOf('REPAIR_INCOME')).toBe('REPAIR')
-  expect(incomeSourceOf('STONE_SALE')).toBe('OTHER')
-  expect(incomeSourceOf('OTHER_INCOME')).toBe('OTHER')
+it('bán đá và thu khác tính doanh thu, khoản sửa chữa ghi tay cũ thì không', () => {
+  expect(isCountedIncome('STONE_SALE')).toBe(true)
+  expect(isCountedIncome('OTHER_INCOME')).toBe(true)
+  expect(isCountedIncome('REPAIR_INCOME')).toBe(false)
+  expect(isCountedIncome('RENT')).toBe(false)
 })

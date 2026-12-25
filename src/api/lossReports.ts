@@ -156,6 +156,41 @@ export function getWorkerOutputDetailApi(month: string) {
   return apiFetch<WorkerOutputDetail>(`${BASE}/worker-output/detail?${new URLSearchParams({ month }).toString()}`)
 }
 
+type OrderWeights = {
+  /** SL đạt QC nhận lại trong tháng. */
+  qty: number
+  /** Các số gram null khi trong tháng chưa có lượt nào thủ kho chốt cân. */
+  inGram: string | null
+  productGram: string | null
+  returnedGram: string | null
+  lossGram: string | null
+  /** % hao trên TL hàng đạt. */
+  lossPercent: string | null
+  /** Có lượt QC đã nhận lại mà thủ kho chưa xác nhận. */
+  waiting: boolean
+}
+
+/** Đơn từng thợ làm trong tháng: mỗi thợ × khâu × đơn hàng (× kim loại) một dòng, không có khâu Đúc. */
+export type WorkerOrders = {
+  month: string
+  rows: (OrderWeights & {
+    workerKey: string
+    workerName: string
+    stage: StageCode
+    metal: LossMetal
+    /** Mã DH…, đơn không có thì mã lệnh. */
+    orderCode: string
+    productNames: string[]
+    limitPercent: string | null
+    tickets: (OrderWeights & { code: string })[]
+  })[]
+}
+
+/** `month` dạng YYYY-MM. */
+export function getWorkerOrdersApi(month: string) {
+  return apiFetch<WorkerOrders>(`${BASE}/worker-orders?${new URLSearchParams({ month }).toString()}`)
+}
+
 export type LossLimit = {
   stage: LossStage
   metal: LossMetal

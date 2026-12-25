@@ -14,3 +14,9 @@ export function repairInPeriod(item: RepairItem, period: WarehousePeriod) {
       : 0
   return item.qty - returnedBefore > 0
 }
+
+/** Hàng trả trong kỳ — Thành tiền sửa của kỳ chỉ cộng các dòng này, khớp doanh thu sửa chữa màn Kế toán. */
+export function repairReturnedInPeriod(item: RepairItem, period: WarehousePeriod) {
+  const day = item.returnedAt?.slice(0, 10)
+  return day != null && day >= period.from && day <= period.to
+}

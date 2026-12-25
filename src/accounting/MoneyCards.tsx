@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Box, Stack, Typography } from '@mui/material'
+import { Box, Link, Stack, Typography } from '@mui/material'
+import { Link as RouterLink } from 'react-router-dom'
 import type { AccountingOverview } from '../api/accounting'
 import { ChartLegend, ChartSwatch, GroupedBarChart } from '../components/ui'
 import type { DrillSpec } from '../dashboard/drill'
@@ -128,15 +129,16 @@ function ChangeNote({ value, word, good }: { value: number | null; word: string;
 }
 
 const SOURCE_NOTE = {
-  PRODUCTION: (count: number) => `${fmt(count)} đơn, phiếu xuất kế toán đã xác nhận`,
-  REPAIR: (count: number) => (count ? `${fmt(count)} khoản trong sổ thu chi` : 'Chưa ghi khoản nào'),
+  PRODUCTION: (count: number, { pendingAmount }: AccountingOverview['shipments']) =>
+    `${fmt(count)} đơn đã xuất${pendingAmount ? `, trong đó ${moneyShort(pendingAmount)} chờ xác nhận` : ''}`,
+  REPAIR: (count: number) => (count ? `${fmt(count)} mã đã trả, theo Kho sửa chữa` : 'Kỳ này chưa trả mã nào có tiền'),
   OTHER: (count: number) => (count ? `${fmt(count)} khoản: bán đá, thu khác` : 'Bán đá, thu khác: chưa ghi khoản nào'),
 }
 
 /** Vòng doanh thu theo nguồn. */
 export function IncomeCard({ data }: { data: AccountingOverview }) {
   const { open } = useDrill()
-  const { income, period } = data
+  const { income, period, undatedRepairs } = data
   const spec = (show?: string): DrillSpec => ({ kind: 'income', from: period.from, to: period.to, show })
   const total = moneyParts(income.total)
   return (
@@ -173,7 +175,7 @@ export function IncomeCard({ data }: { data: AccountingOverview }) {
                     {INCOME_SOURCE[source.key].label}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {SOURCE_NOTE[source.key](source.count)}
+                    {SOURCE_NOTE[source.key](source.count, data.shipments)}
                   </Typography>
                 </Box>
                 <Box sx={{ textAlign: 'right' }}>
@@ -189,6 +191,16 @@ export function IncomeCard({ data }: { data: AccountingOverview }) {
           </Box>
         </Stack>
       )}
+      {undatedRepairs.count ? (
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1.5 }}>
+          Chưa tính {fmt(undatedRepairs.count)} mã sửa chữa đã trả nhưng chưa ghi ngày trả (
+          {moneyShort(undatedRepairs.amount)}). Ghi ngày trả ở{' '}
+          <Link component={RouterLink} to="/warehouses/sua-chua">
+            Kho sửa chữa
+          </Link>{' '}
+          để tính vào đúng kỳ.
+        </Typography>
+      ) : null}
     </OverviewCard>
   )
 }
