@@ -101,6 +101,7 @@ import {
   stockWarehouseCode,
   unitsForProfile,
   warehouseByCode,
+  OPEN_INBOUND_FORM,
   warehousePath,
   withFallback,
   type StockProfile,
@@ -644,8 +645,17 @@ function StockOnHandTable({ warehouseCode }: { warehouseCode: string }) {
               </Button>
             ) : null}
             <Box sx={{ flex: 1, minWidth: 8 }} />
-            {/* Kho BTP chỉ có BTP S925 / S999 — nhập thêm ở tab Nhập, không tạo mã mới. */}
-            {profile.fixedMaterials ? null : (
+            {/* Kho BTP chỉ có mã cố định, không tạo mã mới — nút mở thẳng form ở tab Nhập để tồn có phiếu. */}
+            {profile.fixedMaterials ? (
+              <Button
+                variant="contained"
+                component={RouterLink}
+                to={`/warehouses/${warehouseCode}/inbound`}
+                state={OPEN_INBOUND_FORM}
+              >
+                Nhập tồn {profile.noun}
+              </Button>
+            ) : (
               <Button variant="contained" onClick={dialog.openCreate}>
                 {profile.createLabel}
               </Button>

@@ -109,10 +109,19 @@ export function OrderCostingCard({ code }: { code: string }) {
                 }
               />
               <Line
-                label={`Trừ bạc + BTP thu hồi: ${formatQty(data.recovered.grams)} g`}
+                label={`Trừ kim loại + BTP thu hồi: ${formatQty(data.recovered.grams)} g`}
                 value={Number(data.recovered.amount) > 0 ? `− ${formatMoney(data.recovered.amount)}` : '0'}
                 strong
               />
+              {Number(data.recovered.copperGrams ?? 0) > 0 ? (
+                <Line
+                  label={`Trong đó đồng thu hồi: ${formatQty(data.recovered.copperGrams!)} g`}
+                  value={
+                    Number(data.recovered.copperAmount) > 0 ? formatMoney(data.recovered.copperAmount!) : 'chưa có giá đồng'
+                  }
+                  muted
+                />
+              ) : null}
               <Line
                 label={`Hao hụt bạc (theo dõi, đã nằm trong bạc xuất): ${formatQty(data.silverLoss.grams)} g`}
                 value={data.silverLoss.amount != null ? `≈ ${formatMoney(data.silverLoss.amount)}` : '—'}

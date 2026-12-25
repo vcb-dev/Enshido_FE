@@ -220,6 +220,8 @@ export type StageEntry = {
   scrapS999Weight: string | null
   /** Bạc thu hồi thừa (g) QC cân — nhập mã Bạc thu hồi A00189, không vào S925. */
   scrapRecoveredWeight: string | null
+  /** Đồng thu hồi (g) ở đơn bạc / vàng — nhập mã Đồng vàng A00210. BE bản cũ chưa trả. */
+  copperRecoveredWeight?: string | null
   confirmedAt: string | null
   confirmedByName: string | null
   /** Số lần QC đã sửa lại kết quả (tối đa 3 trước khi thủ kho xác nhận). */
@@ -701,6 +703,8 @@ export type ReturnPayload = {
   scrapS999Weight?: string | null
   /** Nguội → Xi: TL bạc thu hồi thừa (g) — mã Bạc thu hồi A00189. */
   scrapRecoveredWeight?: string | null
+  /** Nguội → Xi, đơn bạc / vàng: TL đồng thu hồi (g) — mã Đồng vàng A00210. */
+  copperRecoveredWeight?: string | null
   btpRecoveredWeight?: string | null
   silverRecoveredWeight?: string | null
   note?: string
@@ -878,7 +882,8 @@ export type OrderCosting = {
   }>
   materialTotal: string
   silver: { grams: string; amount: string; unitPrice: string | null }
-  recovered: { grams: string; amount: string }
+  /** Tổng thu hồi gồm cả đồng; copper* là phần đồng ở đơn bạc / vàng (BE bản cũ chưa trả). */
+  recovered: { grams: string; amount: string; copperGrams?: string; copperAmount?: string }
   silverLoss: { grams: string; amount: string | null }
   labor: Array<{
     stageEntryId: string

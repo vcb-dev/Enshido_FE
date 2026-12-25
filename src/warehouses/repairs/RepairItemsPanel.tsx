@@ -367,7 +367,7 @@ export function RepairItemsPanel() {
               ? 'Không có hàng sửa chữa nào trong kỳ này — đổi kỳ ở góc trên trang.'
               : customer
                 ? 'Chưa gửi hàng sửa chữa nào. Bấm Gửi hàng sửa chữa.'
-                : 'Chưa có hàng sửa chữa — khách gửi lên bằng tài khoản khách.'
+                : 'Chưa có hàng sửa chữa — khách gửi lên, hoặc bấm Lên phiếu sửa để xưởng tự lập.'
         }
         variant="grid"
         minWidth={customer ? 2150 : 3020}
@@ -416,7 +416,6 @@ export function RepairItemsPanel() {
             ) : null}
             <Box sx={{ flex: 1, minWidth: 8 }} />
             {customer ? (
-              // Khách gửi lên là người điền — thủ kho không nhập hộ.
               <Button
                 variant="contained"
                 onClick={() => {
@@ -436,9 +435,21 @@ export function RepairItemsPanel() {
                 </Button>
               </>
             ) : (
-              <Typography variant="caption" color="text.secondary">
-                Tick các mã đã trả rồi bấm Đã trả
-              </Typography>
+              <>
+                <Typography variant="caption" color="text.secondary">
+                  Tick mã để trả hàng
+                </Typography>
+                {/* Đơn sửa gấp / đội sửa chữa nghỉ: xưởng tự lên phiếu, không chờ khách gửi (2026-12-25). */}
+                <Button
+                  variant="contained"
+                  onClick={() => {
+                    setEditing(null)
+                    setDialogOpen(true)
+                  }}
+                >
+                  Lên phiếu sửa
+                </Button>
+              </>
             )}
           </>
         }

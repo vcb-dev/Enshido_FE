@@ -44,7 +44,8 @@ export function stoneConfirmCheck(entry: StageEntry | null): StoneConfirmCheck |
     num(entry.btpRecoveredWeight) +
     num(entry.silverRecoveredWeight) +
     num(entry.scrapS999Weight) +
-    num(entry.scrapRecoveredWeight)
+    num(entry.scrapRecoveredWeight) +
+    num(entry.copperRecoveredWeight)
   const loss = silverIn + stoneUsed - out
   const percent = (loss / silverIn) * 100
   const issue =

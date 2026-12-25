@@ -50,6 +50,7 @@ const FIELD_LABEL: Record<string, string> = {
   defectType: 'Loại lỗi',
   scrapS999Weight: 'S999 thừa (g)',
   scrapRecoveredWeight: 'Bạc thu hồi thừa (g)',
+  copperRecoveredWeight: 'Đồng thu hồi (g)',
   stoneOnWax: 'Vào đá trên sáp',
   stockInboundCount: 'Số phiếu nhập kho',
   stockInboundIds: 'Phiếu nhập kho',
