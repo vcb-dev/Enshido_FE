@@ -445,6 +445,9 @@ export function afterIntakeApprovedWithSkip(queryClient: QueryClient, order: Int
     return
   }
   removeIntakeOrderFromCaches(queryClient, order.id)
+  // Đơn đã in sáp / cấy cây mà chuyển khâu thì rời cả màn Cấy cây thông và danh sách chờ lên đúc.
+  void queryClient.invalidateQueries({ queryKey: ['intake-orders'] })
+  void queryClient.invalidateQueries({ queryKey: ['casting-slips'] })
   void queryClient.invalidateQueries({ queryKey: ['production-orders'] })
   notifyWorkflowChanged('production')
 }

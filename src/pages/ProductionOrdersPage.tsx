@@ -10,6 +10,7 @@ import {
   rejectIntakeOrderApi,
   cancelIntakeOrderApi,
   intakeCanCancel,
+  intakeCanSkipStages,
   submitIntakeProductSpecsApi,
   updateIntakeWaxWeightApi,
   getIntakePipelineListsApi,
@@ -402,16 +403,18 @@ export function ProductionOrdersPage() {
     onError: (error: Error) => toast.error(error.message),
   })
   const approveSkipIntake = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: ApproveSkipPayload }) => approveSkipIntakeOrderApi(id, payload),
-    onSuccess: (order, { payload }) => {
+    mutationFn: ({ id, payload }: { id: string; payload: ApproveSkipPayload; approving: boolean }) =>
+      approveSkipIntakeOrderApi(id, payload),
+    onSuccess: (order, { payload, approving }) => {
       setApproveSkipTarget(null)
       afterIntakeApprovedWithSkip(queryClient, order, payload.target !== 'WAX')
+      const done = `Đã ${approving ? 'duyệt' : 'chuyển khâu'} đơn ${order.code}`
       toast.success(
         payload.target === 'WAX'
-          ? `Đã duyệt đơn ${order.code}, bỏ dựng 3D`
+          ? `${done}, bỏ dựng 3D`
           : payload.target === 'FINISHED'
-            ? `Đã duyệt đơn ${order.code} — chờ thủ kho nhập kho thành phẩm`
-            : `Đã duyệt đơn ${order.code} — chuyển vào Lệnh SX`,
+            ? `${done} — chờ thủ kho nhập kho thành phẩm`
+            : `${done} — chuyển vào Lệnh SX`,
       )
     },
     onError: (error: Error) => toast.error(error.message),
@@ -754,7 +757,11 @@ export function ProductionOrdersPage() {
         onClose={() => setApproveSkipTarget(null)}
         onConfirm={(payload) => {
           if (!approveSkipTarget) return
-          void approveSkipIntake.mutateAsync({ id: approveSkipTarget.id, payload })
+          void approveSkipIntake.mutateAsync({
+            id: approveSkipTarget.id,
+            payload,
+            approving: approveSkipTarget.status === 'PENDING_APPROVAL',
+          })
         }}
       />
       <OrderNoteDialog
@@ -824,19 +831,26 @@ export function ProductionOrdersPage() {
   )
 }
 
-/** Bước kế tiếp của đơn, kèm nút sửa TL / ảnh sáp khi đã có lô tách / lên đúc. */
+/** Bước kế tiếp của đơn, kèm nút sửa TL / ảnh sáp, chuyển khâu và huỷ đơn khi còn làm được. */
 function renderIntakeWorkflowAction(order: IntakeOrder, actions: Parameters<typeof renderIntakeWorkflowStep>[1]) {
   const step = renderIntakeWorkflowStep(order, actions)
   const canEdit = intakeCanEditWaxWeight(order) && (order.hasMold ? actions.can.wax : actions.can.model3d)
   // Khách huỷ khi đơn mới ở bước 3D / sáp (chưa lên phiếu đúc) — thủ kho / admin.
   const canCancel = actions.can.approve && intakeCanCancel(order)
-  if (!canEdit && !canCancel) return step
+  // Lỡ bấm Duyệt thường: chưa lên phiếu đúc thì vẫn chuyển khâu được — thủ kho / admin.
+  const canSkip = actions.can.approve && intakeCanSkipStages(order)
+  if (!canEdit && !canCancel && !canSkip) return step
   return (
     <Stack spacing={0.5} sx={{ alignItems: 'center' }}>
       {step}
       {canEdit ? (
         <Button size="small" variant="text" onClick={() => actions.onIntakeWaxWeight(order)} sx={actionTextButtonSx}>
           Sửa TL / ảnh sáp
+        </Button>
+      ) : null}
+      {canSkip ? (
+        <Button size="small" variant="text" onClick={() => actions.onIntakeApproveSkip(order)} sx={actionTextButtonSx}>
+          Chuyển khâu
         </Button>
       ) : null}
       {canCancel ? (
