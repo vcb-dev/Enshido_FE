@@ -222,6 +222,7 @@ export function approveIntakeOrderApi(id: string, payload: { hasMold: boolean })
 /**
  * Khâu đích khi duyệt kèm "Chuyển khâu" (2026-11-26): `WAX` = bỏ dựng 3D; khâu sản xuất /
  * `FINISHED` = bỏ cả 3D → sáp → đúc → cắt cây, hàng lấy từ kho BTP. Khớp `APPROVE_SKIP_TARGETS` ở BE.
+ * Đơn đã duyệt chưa lên phiếu đúc cũng chuyển qua API này (không còn `WAX` khi đã qua 3D).
  */
 export type ApproveSkipTarget = 'WAX' | 'FILING' | 'STONE_SETTING' | 'ENGRAVING' | 'POLISHING' | 'PLATING' | 'FINISHED'
 
@@ -262,6 +263,16 @@ const CANCELLABLE_STATUSES: IntakeOrderStatus[] = [
 
 export function intakeCanCancel(order: Pick<IntakeOrder, 'status' | 'castingSlip'>) {
   return CANCELLABLE_STATUSES.includes(order.status) && !order.castingSlip
+}
+
+/**
+ * Đơn đã duyệt còn "Chuyển khâu" ở danh sách được: chưa lên phiếu đúc, chưa tách lô sáp (khớp
+ * `assertSkippableAfterApproval` ở BE). Đã cắt cây thì chuyển khâu ở chi tiết lệnh.
+ */
+export function intakeCanSkipStages(
+  order: Pick<IntakeOrder, 'status' | 'castingSlip' | 'parentId' | 'waxReleasedQty'>,
+) {
+  return intakeCanCancel(order) && !order.parentId && !((order.waxReleasedQty ?? 0) > 0)
 }
 
 export function rejectIntakeOrderApi(id: string, payload: { reason?: string }) {
