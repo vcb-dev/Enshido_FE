@@ -143,7 +143,6 @@ export function ProductionOrderDetailPage() {
   const [parentReceiptStageOverride, setParentReceiptStageOverride] = useState<StageCode | null>(null)
   const [moreMenu, setMoreMenu] = useState<HTMLElement | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [selectedSubTicketId, setSelectedSubTicketId] = useState<string | null>(null)
 
   // Tab lưu trên URL để gửi link / quét QR là mở đúng khung cần xem.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -159,6 +158,18 @@ export function ProductionOrderDetailPage() {
         const next = new URLSearchParams(prev)
         if (value === 'overview') next.delete('tab')
         else next.set('tab', value)
+        return next
+      },
+      { replace: true },
+    )
+  // Phiếu con đang mở cũng nằm trên URL: bấm thông báo của phiếu nào là vào thẳng phiếu đó.
+  const ticketParam = searchParams.get('ticket')
+  const selectTicket = (no: number | null) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (no == null) next.delete('ticket')
+        else next.set('ticket', String(no))
         return next
       },
       { replace: true },
@@ -283,6 +294,7 @@ export function ProductionOrderDetailPage() {
   }
 
   const order = detail.data
+  const selectedSubTicketId = order.subTickets.find((ticket) => String(ticket.no) === ticketParam)?.id ?? null
   const stages = order.stages
   const directOnParent = order.subTickets.length === 0
   const splitIntoTickets = order.subTickets.length >= 2
@@ -779,7 +791,9 @@ export function ProductionOrderDetailPage() {
                       variant="scrollable"
                       scrollButtons="auto"
                       value={selectedTab}
-                      onChange={(_, value: string) => setSelectedSubTicketId(value)}
+                      onChange={(_, value: string) =>
+                        selectTicket(order.subTickets.find((ticket) => ticket.id === value)?.no ?? null)
+                      }
                       aria-label="Phiếu con"
                       sx={{
                         borderBottom: 1,

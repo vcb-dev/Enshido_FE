@@ -64,6 +64,13 @@ describe('canAccessPath — thợ không có màn quản lý đơn', () => {
     expect(canAccessPath(worker, '/orders/A012')).toBe(true)
   })
 
+  it('thủ kho mở được Yêu cầu xuất NVL từ thông báo, không bị đẩy về Tổng quan', () => {
+    const keeper: PermissionUser = { roleCode: 'USER', permissions: [Permission.WAREHOUSE_KEEPER] }
+    expect(canAccessPath(keeper, '/material-requests')).toBe(true)
+    expect(canAccessPath(admin, '/material-requests')).toBe(true)
+    expect(canAccessPath(worker, '/material-requests')).toBe(false)
+  })
+
   it('chặn trang in', () => {
     expect(canAccessPath(worker, '/orders/A012/print')).toBe(false)
     expect(canAccessPath(admin, '/orders/A012/print')).toBe(true)
