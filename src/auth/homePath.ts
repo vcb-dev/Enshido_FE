@@ -60,6 +60,8 @@ export function canAccessPath(
   if (p.startsWith('/tickets/')) return true
   if (p === '/my-tickets') return canUseMyTickets(user)
   if (p === '/qc-tickets') return canUseQcTickets(user)
+  // Thủ kho xuất NVL thợ xin thêm — không có mục menu, mở từ thông báo.
+  if (p === '/material-requests') return can(user, Permission.WAREHOUSE_KEEPER)
   if (p === '/loss-report') return canSeeLossReport(user)
   if (p === '/accounting') return canSeeAccounting(user)
   if (p === '/finished-goods' || p.startsWith('/finished-goods/')) {
