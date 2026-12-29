@@ -182,7 +182,9 @@ export type WorkerOrders = {
     orderCode: string
     productNames: string[]
     limitPercent: string | null
-    tickets: (OrderWeights & { code: string })[]
+    /** Các ngày QC nhận lại (YYYY-MM-DD); trống khi QC nhận từ tháng trước, tháng này mới chốt hao. */
+    days: string[]
+    tickets: (OrderWeights & { code: string; days: string[] })[]
   })[]
 }
 

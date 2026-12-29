@@ -58,6 +58,9 @@ export function summarizeWorkerOrders(rows: readonly WorkerOrderRow[]) {
   }
 }
 
+/** "05/12/2026, 09/12/2026" — đủ năm vì file có thể gộp nhiều tháng. */
+const daysText = (days: readonly string[]) => days.map((day) => day.split('-').reverse().join('/')).join(', ')
+
 const num = (value: string | null) => (value == null ? null : Number(value))
 const bold = (value: string | number | null): XlsxCell => ({ value, style: 'bold' })
 
@@ -78,11 +81,12 @@ export function workerOrderSheets(month: string, rows: readonly WorkerOrderRow[]
   return [
     {
       name: 'Đơn theo thợ',
-      widths: [10, 24, 12, 10, 16, 34, 10, 13, 13, 14, 13, 14, 14, 28],
+      widths: [10, 16, 24, 12, 10, 16, 34, 10, 13, 13, 14, 13, 14, 14, 28],
       rows: [
-        ['Tháng', 'Thợ', 'Khâu', 'Kim loại', 'Mã đơn hàng', 'Sản phẩm', 'SL đạt', ...gramHeaders, 'Mức cho phép (%)', 'Ghi chú'].map(bold),
+        ['Tháng', 'Ngày QC nhận', 'Thợ', 'Khâu', 'Kim loại', 'Mã đơn hàng', 'Sản phẩm', 'SL đạt', ...gramHeaders, 'Mức cho phép (%)', 'Ghi chú'].map(bold),
         ...rows.map((row): XlsxCell[] => [
           label,
+          daysText(row.days),
           row.workerName,
           LOSS_STAGE_LABEL[row.stage],
           LOSS_METAL_LABEL[row.metal],
@@ -95,6 +99,7 @@ export function workerOrderSheets(month: string, rows: readonly WorkerOrderRow[]
         ]),
         [
           bold('Tổng'),
+          bold(null),
           bold(`${total.workers} thợ`),
           bold(null),
           bold(null),
@@ -111,12 +116,13 @@ export function workerOrderSheets(month: string, rows: readonly WorkerOrderRow[]
     },
     {
       name: 'Từng phiếu',
-      widths: [10, 24, 12, 10, 16, 16, 10, 13, 13, 14, 13, 14, 28],
+      widths: [10, 16, 24, 12, 10, 16, 16, 10, 13, 13, 14, 13, 14, 28],
       rows: [
-        ['Tháng', 'Thợ', 'Khâu', 'Kim loại', 'Mã đơn hàng', 'Phiếu', 'SL đạt', ...gramHeaders, 'Ghi chú'].map(bold),
+        ['Tháng', 'Ngày QC nhận', 'Thợ', 'Khâu', 'Kim loại', 'Mã đơn hàng', 'Phiếu', 'SL đạt', ...gramHeaders, 'Ghi chú'].map(bold),
         ...rows.flatMap((row) =>
           row.tickets.map((ticket): XlsxCell[] => [
             label,
+            daysText(ticket.days),
             row.workerName,
             LOSS_STAGE_LABEL[row.stage],
             LOSS_METAL_LABEL[row.metal],

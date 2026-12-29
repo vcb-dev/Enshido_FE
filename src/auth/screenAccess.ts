@@ -51,6 +51,12 @@ export function canOpenCatalogsPage(user: PermissionUser | null | undefined): bo
   return canAny(user, Permission.SCREEN_CATALOGS, Permission.WAREHOUSE_KEEPER)
 }
 
+/** Cấu hình màn chiếu TV (mục tiêu tháng, cách tính, link): thủ kho và admin. */
+export function canManageTvBoard(user: PermissionUser | null | undefined): boolean {
+  if (!user || isWorkerOnly(user)) return false
+  return can(user, Permission.WAREHOUSE_KEEPER)
+}
+
 /** Báo cáo hao hụt thợ: chỉ thủ kho, kế toán, admin — QC không xem. */
 export function canSeeLossReport(user: PermissionUser | null | undefined): boolean {
   if (!user || isWorkerOnly(user)) return false

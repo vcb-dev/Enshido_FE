@@ -6,6 +6,9 @@ import {
   isReloadingForNewVersion,
   reloadForNewVersion,
 } from '../pwa/chunkReload'
+import { isTvPath } from '../tv/tvBoard'
+
+const TV_RELOAD_MS = 60_000
 
 interface Props {
   children: ReactNode
@@ -34,6 +37,8 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown, info: ErrorInfo) {
     if (isChunkLoadError(error) && reloadForNewVersion()) return
     console.error('[ErrorBoundary]', error, info.componentStack)
+    // Trên TV không có ai bấm Tải lại.
+    if (isTvPath()) window.setTimeout(() => window.location.reload(), TV_RELOAD_MS)
   }
 
   componentDidUpdate(prev: Props) {
