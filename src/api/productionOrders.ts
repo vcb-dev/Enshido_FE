@@ -482,6 +482,8 @@ export type ProductionOrderDetail = Omit<
   stoneWeight: string | null
   weight: string | null
   hasMold?: boolean | null
+  /** Điểm quy đổi khâu Nguội của 1 sản phẩm; null = chưa có điểm. */
+  filingPoints?: string | null
   /** TL sáp người dùng nhập ở bước số liệu sáp / sản phẩm. */
   productWeightGram?: string | null
   /** TL cây thông lúc cấy cây. */

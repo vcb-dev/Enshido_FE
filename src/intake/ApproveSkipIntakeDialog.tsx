@@ -6,6 +6,8 @@ import type { ApproveSkipPayload, ApproveSkipTarget, IntakeOrder, IntakeOrderSta
 import { DialogForm, FormCheckbox, FormQtyField, FormRow, FormSelect, FormTextField } from '../components/ui'
 import { STAGE_LABEL, STAGES } from '../orders/catalog'
 import { StoneSpecsFields, stoneSpecsPayload, type StoneSpecs } from './StoneSpecsFields'
+import { filingPointsPayload } from './filingPoints'
+import { FilingPointsField } from './FilingPointsField'
 import { metalOf, useMetalTypes } from '../api/metalTypes'
 import { BTP_METAL_OPTIONS, type BtpMetal } from '../api/castingSlips'
 
@@ -15,6 +17,7 @@ type Values = StoneSpecs & {
   btpMetal: BtpMetal
   btpWeightGram: string
   note: string
+  filingPoints: string
 }
 
 /** Các bước trước Nguội, theo thứ tự làm. */
@@ -82,6 +85,7 @@ function defaults(order: IntakeOrder | null, btpMetal: BtpMetal = 'S925'): Value
     btpMetal,
     btpWeightGram: '',
     note: '',
+    filingPoints: '',
     // Đơn có ghi loại đá thì mặc định có đá.
     hasStone: (order?.stoneTypes?.length ?? 0) > 0,
     stoneCount3d: '',
@@ -128,6 +132,7 @@ export function ApproveSkipIntakeDialog({ order, saving, onClose, onConfirm }: P
       hasMold: values.target === 'WAX' ? values.hasMold : false,
       target: values.target,
       note: values.note.trim(),
+      ...(approving ? { filingPoints: filingPointsPayload(values.filingPoints) } : {}),
       ...(stoneAsked ? stoneSpecsPayload(values) : {}),
       ...(castingSkipped ? { btpMetal: values.btpMetal, btpWeightGram: Number(values.btpWeightGram) } : {}),
     }
@@ -192,6 +197,8 @@ export function ApproveSkipIntakeDialog({ order, saving, onClose, onConfirm }: P
               </Stack>
             ) : null}
             {stoneAsked ? <StoneSpecsFields disabled={saving} qty={order?.qty} /> : null}
+            {/* Đơn đã duyệt: sửa điểm ở chi tiết đơn. */}
+            {approving ? <FilingPointsField<Values> name="filingPoints" disabled={saving} /> : null}
             <FormTextField<Values>
               name="note"
               label="Lý do"

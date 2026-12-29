@@ -15,6 +15,7 @@ import {
   updateIntakeWaxWeightApi,
   getIntakePipelineListsApi,
   listIntakeOrdersApi,
+  type ApproveIntakePayload,
   type ApproveSkipPayload,
   type IntakeOrder,
   type IntakeOrderSort,
@@ -393,8 +394,7 @@ export function ProductionOrdersPage() {
   })
   const isIntakeWarehouseKeeper = canConfirmIntakeWarehouse(user)
   const approveIntake = useMutation({
-    mutationFn: ({ id, hasMold }: { id: string; hasMold: boolean }) =>
-      approveIntakeOrderApi(id, { hasMold }),
+    mutationFn: ({ id, payload }: { id: string; payload: ApproveIntakePayload }) => approveIntakeOrderApi(id, payload),
     onSuccess: (order) => {
       setApproveTarget(null)
       afterIntakeApproved(queryClient, order)
@@ -746,9 +746,9 @@ export function ProductionOrdersPage() {
         order={approveTarget}
         saving={approveIntake.isPending}
         onClose={() => setApproveTarget(null)}
-        onConfirm={(hasMold) => {
+        onConfirm={(payload) => {
           if (!approveTarget) return
-          void approveIntake.mutateAsync({ id: approveTarget.id, hasMold })
+          void approveIntake.mutateAsync({ id: approveTarget.id, payload })
         }}
       />
       <ApproveSkipIntakeDialog

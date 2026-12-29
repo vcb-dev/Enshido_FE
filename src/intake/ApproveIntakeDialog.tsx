@@ -2,30 +2,39 @@ import { useEffect } from 'react'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material'
 import { useWatch } from 'react-hook-form'
 import { useAppForm } from '../components/ui/form/useAppForm'
-import type { IntakeOrder } from '../api/intakeOrders'
+import type { ApproveIntakePayload, IntakeOrder } from '../api/intakeOrders'
 import { DialogForm, FormCheckbox } from '../components/ui'
+import { filingPointsPayload } from './filingPoints'
+import { FilingPointsField } from './FilingPointsField'
 
-type Values = { hasMold: boolean }
+type Values = { hasMold: boolean; filingPoints: string }
+
+const EMPTY: Values = { hasMold: false, filingPoints: '' }
 
 type ApproveIntakeDialogProps = {
   order: IntakeOrder | null
   saving: boolean
   onClose: () => void
-  onConfirm: (hasMold: boolean) => void
+  onConfirm: (payload: ApproveIntakePayload) => void
 }
 
 export function ApproveIntakeDialog({ order, saving, onClose, onConfirm }: ApproveIntakeDialogProps) {
-  const form = useAppForm<Values>({ defaultValues: { hasMold: false } })
+  const form = useAppForm<Values>({ defaultValues: EMPTY })
   const hasMold = useWatch({ control: form.control, name: 'hasMold' })
 
   useEffect(() => {
-    if (order) form.reset({ hasMold: false })
+    if (order) form.reset(EMPTY)
   }, [order, form])
 
   return (
     <Dialog open={Boolean(order)} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
       <DialogTitle>Duyệt đơn {order?.code ?? ''}</DialogTitle>
-      <DialogForm form={form} onSubmit={(values) => onConfirm(values.hasMold)}>
+      <DialogForm
+        form={form}
+        onSubmit={(values) =>
+          onConfirm({ hasMold: values.hasMold, filingPoints: filingPointsPayload(values.filingPoints) })
+        }
+      >
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 0.5 }}>
             {order ? (
@@ -38,6 +47,7 @@ export function ApproveIntakeDialog({ order, saving, onClose, onConfirm }: Appro
             <Typography variant="body2" color="text.secondary">
               {hasMold ? 'Bỏ qua bước 3D.' : 'Cần vẽ 3D trước khi đúc.'}
             </Typography>
+            <FilingPointsField<Values> name="filingPoints" disabled={saving} />
           </Stack>
         </DialogContent>
         <DialogActions>
