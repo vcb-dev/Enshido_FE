@@ -111,6 +111,7 @@ import { KeeperConfirmDialog } from '../orders/KeeperConfirmDialog'
 import { confirmDialog } from '../components/ui/ConfirmDialog'
 import { TicketQcActions } from '../orders/TicketQcActions'
 import { ticketTimeline, TICKET_PHASE_STATUSES, type TicketTimelineRow } from '../orders/ticketTimeline'
+import { FilingPointsValue } from '../intake/FilingPointsValue'
 import { useOrderMutation } from '../orders/useOrderMutation'
 import { stageColumns } from '../orders/ticketRows'
 import { MaterialRequestsCard } from '../orders/MaterialRequests'
@@ -1763,6 +1764,15 @@ function InfoGrid({ order }: { order: ProductionOrderDetail }) {
     ['Trọng lượng (g)', order.weight != null ? formatQty(order.weight) : null],
     ['Nội dung khắc laser', order.laserEngraving],
     ['Yêu cầu khác', order.otherRequirements],
+    [
+      'Điểm khâu Nguội (1 sp)',
+      <FilingPointsValue
+        key="filing-points"
+        orderId={order.id}
+        orderCode={order.intakeOrderCode ?? order.code}
+        points={order.filingPoints}
+      />,
+    ],
     ['Vào đá trên sáp', order.stoneOnWax ? 'Có — thừa + hàng lỗi vào Bạc thu hồi (A00189)' : null],
   ]
 

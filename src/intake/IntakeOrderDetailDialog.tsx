@@ -19,6 +19,7 @@ import { IntakeOrderStatusChips } from './IntakeStatusChip'
 import { RequestTypeChip } from '../orders/OrderChips'
 import { formatDate, formatDateTime } from '../orders/catalog'
 import { Model3dVariantsList } from './Model3dVariantsList'
+import { FilingPointsValue } from './FilingPointsValue'
 
 type IntakeOrderDetailDialogProps = {
   order: IntakeOrder | null
@@ -92,6 +93,13 @@ export function IntakeOrderDetailDialog({
               {order.description?.trim() ? (
                 <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
                   <strong>Yêu cầu khác:</strong> {order.description}
+                </Typography>
+              ) : null}
+              {/* Tài khoản khách không nhận điểm; đơn chờ duyệt nhập điểm ngay ở hộp duyệt. */}
+              {order.filingPoints !== undefined && order.status !== 'PENDING_APPROVAL' && order.status !== 'REJECTED' ? (
+                <Typography variant="body2" component="div">
+                  <strong>Điểm khâu Nguội (1 sp):</strong>{' '}
+                  <FilingPointsValue orderId={order.id} orderCode={order.code} points={order.filingPoints} />
                 </Typography>
               ) : null}
               <Model3dVariantsList variants={order.model3dVariants} model3dUrl={order.model3dUrl} />

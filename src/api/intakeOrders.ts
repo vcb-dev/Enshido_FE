@@ -66,6 +66,8 @@ export type IntakeOrder = {
   dueDate: string | null
   /** null = chưa duyệt; false = cần 3D; true = đã có khuôn. */
   hasMold: boolean | null
+  /** Điểm quy đổi khâu Nguội của 1 sản phẩm; null = chưa có điểm. Tài khoản khách không nhận trường này. */
+  filingPoints?: string | null
   model3dUrl: string | null
   /** Bước File 3D: mỗi size / kích thước một file 3D (đơn cũ: mảng rỗng). */
   model3dVariants?: Model3dVariant[]
@@ -212,7 +214,13 @@ export function deleteIntakeOrderApi(id: string) {
   return apiFetch<{ success: boolean }>(`/intake-orders/${id}`, { method: 'DELETE' })
 }
 
-export function approveIntakeOrderApi(id: string, payload: { hasMold: boolean }) {
+export type ApproveIntakePayload = {
+  hasMold: boolean
+  /** Điểm khâu Nguội cho 1 sản phẩm — trống thì đơn "chưa có điểm". */
+  filingPoints?: number | null
+}
+
+export function approveIntakeOrderApi(id: string, payload: ApproveIntakePayload) {
   return apiFetch<IntakeOrder>(`/intake-orders/${id}/approve`, {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -235,12 +243,22 @@ export type ApproveSkipPayload = {
   btpWeightGram?: number
   stoneCount3dPerPiece?: number | null
   stoneWeight3dPerPieceGram?: number | null
+  /** Chỉ gửi lúc duyệt; đơn đã duyệt sửa qua `setFilingPointsApi`. */
+  filingPoints?: number | null
 }
 
 export function approveSkipIntakeOrderApi(id: string, payload: ApproveSkipPayload) {
   return apiFetch<IntakeOrder>(`/intake-orders/${id}/approve-skip`, {
     method: 'POST',
     body: JSON.stringify(payload),
+  })
+}
+
+/** Nhập / sửa điểm khâu Nguội sau khi duyệt; null = xoá điểm. */
+export function setFilingPointsApi(id: string, filingPoints: number | null) {
+  return apiFetch<{ filingPoints: string | null }>(`/intake-orders/${id}/filing-points`, {
+    method: 'PATCH',
+    body: JSON.stringify({ filingPoints }),
   })
 }
 
