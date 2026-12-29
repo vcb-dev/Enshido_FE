@@ -26,7 +26,7 @@ import { SearchInput, SelectInput, SummaryStat, TableSkeleton } from '../compone
 import { LIVE_REFRESH_MS, liveRefresh } from '../hooks/liveRefresh'
 import { isOver, todayKey } from './lossReport'
 import { recentMonths } from './overviewMetrics'
-import { CardLink, EmptyNote, fmt, NUM_CELL, OverviewCard } from './overviewShared'
+import { CardLink, dayLabel, EmptyNote, fmt, NUM_CELL, OverviewCard } from './overviewShared'
 import {
   filterWorkerOrders,
   ORDER_STAGES,
@@ -293,6 +293,11 @@ export function WorkerOrdersPanel() {
                                       >
                                         {ticket.code}
                                       </Link>
+                                      {ticket.days.length ? (
+                                        <Typography variant="caption" color="text.secondary" component="div">
+                                          QC nhận {ticket.days.map(dayLabel).join(', ')}
+                                        </Typography>
+                                      ) : null}
                                     </TableCell>
                                     <TableCell sx={NUM_CELL}>{fmt(ticket.qty)}</TableCell>
                                     <TableCell sx={NUM_CELL}>{gram(ticket.inGram)}</TableCell>

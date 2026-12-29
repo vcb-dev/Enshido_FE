@@ -15,6 +15,7 @@ import {
   canSeeAccounting,
   canSeeLossReport,
   canSeeWaxTreeMenu,
+  canManageTvBoard,
 } from './screenAccess'
 export function homePathForUser(user: { roleCode?: string; permissions?: string[] }): string {
   return firstAllowedPath(user)
@@ -75,6 +76,7 @@ export function canAccessPath(
     return can(user, Permission.SCREEN_LOCATIONS)
   }
   if (p.startsWith('/settings/catalogs')) return canOpenCatalogsPage(user)
+  if (p === '/settings/tv') return canManageTvBoard(user)
   if (p === '/users') return can(user, Permission.USERS_MANAGE)
   return false
 }

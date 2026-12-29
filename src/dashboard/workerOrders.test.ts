@@ -16,6 +16,7 @@ const row = (patch: Partial<WorkerOrderRow>): WorkerOrderRow => ({
   lossPercent: '2',
   limitPercent: '1.5',
   waiting: false,
+  days: ['2026-12-05', '2026-12-09'],
   tickets: [],
   ...patch,
 })
@@ -66,6 +67,8 @@ it('Excel: số cột khớp tiêu đề, có dòng tổng', () => {
   expect(orders.rows[1]).toHaveLength(orders.rows[0].length)
   expect(orders.widths).toHaveLength(orders.rows[0].length)
   expect(orders.rows[1][0]).toBe('12/2026')
+  expect(orders.rows[0][1]).toMatchObject({ value: 'Ngày QC nhận' })
+  expect(orders.rows[1][1]).toBe('05/12/2026, 09/12/2026')
   expect(tickets.rows).toHaveLength(2)
   expect(tickets.rows[1]).toHaveLength(tickets.rows[0].length)
 })

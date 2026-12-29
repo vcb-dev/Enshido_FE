@@ -39,6 +39,7 @@ import ParkIcon from '@mui/icons-material/ParkOutlined'
 import VerifiedIcon from '@mui/icons-material/VerifiedOutlined'
 import Inventory2Icon from '@mui/icons-material/Inventory2Outlined'
 import WarehouseIcon from '@mui/icons-material/WarehouseOutlined'
+import TvIcon from '@mui/icons-material/TvOutlined'
 import DiamondIcon from '@mui/icons-material/DiamondOutlined'
 import ExtensionIcon from '@mui/icons-material/ExtensionOutlined'
 import ShoppingBasketIcon from '@mui/icons-material/ShoppingBasketOutlined'
@@ -68,6 +69,7 @@ import { MyToolsDialog } from '../worker/MyToolsDialog'
 import { canSeeWarehouse, hasAnyWarehouse } from '../auth/screens'
 import { canAccessProductionOrdersPage, canUseMyTickets, canUseQcTickets } from '../intake/intake3dAccess'
 import {
+  canManageTvBoard,
   canOpenCatalogsPage,
   canSeeCastingCutsMenu,
   canSeeCastingOrdersMenu,
@@ -627,6 +629,9 @@ function ConfigMenu() {
               icon={<ListAltIcon fontSize="small" />}
               label={can(user, Permission.SCREEN_CATALOGS) ? 'Danh mục' : 'Nhà cung cấp'}
             />
+          ) : null}
+          {canManageTvBoard(user) ? (
+            <NavItem to="/settings/tv" icon={<TvIcon fontSize="small" />} label="Màn chiếu TV" />
           ) : null}
         </List>
       </Collapse>

@@ -77,11 +77,26 @@ const ShipmentDetailPage = lazy(() =>
 const ShipmentPrintPage = lazy(() =>
   import('./pages/ShipmentPrintPage').then((m) => ({ default: m.ShipmentPrintPage })),
 )
+const TvSettingsPage = lazy(() =>
+  import('./pages/TvSettingsPage').then((m) => ({ default: m.TvSettingsPage })),
+)
+const TvDisplayPage = lazy(() =>
+  import('./pages/TvDisplayPage').then((m) => ({ default: m.TvDisplayPage })),
+)
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* TV trong xưởng: vào bằng link riêng, không có phiên đăng nhập. */}
+      <Route
+        path="/tv/:token"
+        element={
+          <Suspense fallback={null}>
+            <TvDisplayPage />
+          </Suspense>
+        }
+      />
       {/* Đường dẫn tiếng Việt cũ — QR đã in và bookmark cũ vẫn mở được. */}
       <Route path="/don-hang/*" element={<LegacyRedirect />} />
       <Route path="/kho/*" element={<LegacyRedirect />} />
@@ -160,6 +175,7 @@ export default function App() {
           <Route path="/settings" element={<SettingsRedirect />} />
           <Route path="/settings/locations" element={<LocationsPage />} />
           <Route path="/settings/catalogs" element={<CatalogsPage />} />
+          <Route path="/settings/tv" element={<TvSettingsPage />} />
           <Route path="/warehouses/:code" element={<WarehouseDetailPage />} />
           <Route path="/warehouses/:code/:bin" element={<WarehouseDetailPage />} />
           <Route path="/warehouses/:code/:bin/:section" element={<WarehouseDetailPage />} />
