@@ -4,7 +4,7 @@ import type { SxProps, Theme } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import CloseIcon from '@mui/icons-material/Close'
-import { cloudinaryFit, cloudinaryThumb } from '../api/uploads'
+import { imageFit, imageThumb } from '../api/uploads'
 import { useIsMobile } from '../hooks/useBreakpoint'
 
 export type LightboxImage = {
@@ -66,7 +66,7 @@ export function ImageLightbox({
   // Đóng thì dựng luôn cây Dialog cũng phí: hộp thoại này được gắn kèm từng ô ảnh trên bảng.
   if (!open || !image) return null
 
-  const src = cloudinaryFit(image.url, 1600)
+  const src = imageFit(image.url, 1600)
 
   return (
     <Dialog
@@ -177,7 +177,7 @@ export function ImageLightbox({
               >
                 <Box
                   component="img"
-                  src={cloudinaryThumb(item.url, 112)}
+                  src={imageThumb(item.url, 112)}
                   alt=""
                   loading="lazy"
                   sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -260,7 +260,7 @@ export function ZoomThumb({
     >
       <Box
         component="img"
-        src={cloudinaryThumb(url, size * 2)}
+        src={imageThumb(url, size * 2)}
         alt=""
         loading="lazy"
         sx={{ width: '100%', height: '100%', objectFit: 'cover' }}

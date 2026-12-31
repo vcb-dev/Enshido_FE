@@ -11,6 +11,10 @@
   ],
   "headers": [
     {
+      "source": "/api/uploads/images/(.*)",
+      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "1" }]
+    },
+    {
       "source": "/sw.js",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },

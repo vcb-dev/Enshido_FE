@@ -14,7 +14,7 @@ export type FormImageFieldProps<T extends FieldValues> = FormFieldBaseProps<T> &
   requiredMessage?: string
 }
 
-/** Ô tải ảnh (Cloudinary) nối với react-hook-form qua Controller — giá trị là mảng `OrderImage`. */
+/** Ô tải ảnh nối với react-hook-form qua Controller — giá trị là mảng `OrderImage`. */
 export function FormImageField<T extends FieldValues>({
   name,
   control,
