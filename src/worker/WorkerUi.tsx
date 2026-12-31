@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Box, Chip, Paper, Stack, Typography, type SxProps, type Theme } from '@mui/material'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import { imageThumb } from '../api/uploads'
+import { AppImage } from '../components/AppImage'
 import type { StageCode } from '../api/productionOrders'
 import { STAGE_LABEL, STAGES } from '../orders/catalog'
 
@@ -58,11 +59,9 @@ export function TicketThumb({ url, size = 64 }: { url: string | null | undefined
       }}
     >
       {url ? (
-        <Box
-          component="img"
+        <AppImage
           src={imageThumb(url, size * 2)}
-          alt=""
-          loading="lazy"
+          lazy
           sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
       ) : (

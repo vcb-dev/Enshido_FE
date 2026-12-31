@@ -6,6 +6,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import CloseIcon from '@mui/icons-material/Close'
 import { imageFit, imageThumb } from '../api/uploads'
 import { useIsMobile } from '../hooks/useBreakpoint'
+import { AppImage } from './AppImage'
 
 export type LightboxImage = {
   id: string
@@ -126,13 +127,11 @@ export function ImageLightbox({
             }}
           />
         ) : null}
-        <Box
+        <AppImage
           key={src}
-          component="img"
           src={src}
-          alt=""
-          onLoad={() => setLoadedUrl(src)}
-          onError={() => setLoadedUrl(src)}
+          message
+          onSettled={() => setLoadedUrl(src)}
           sx={{
             maxWidth: '100%',
             maxHeight: '100%',
@@ -175,12 +174,10 @@ export function ImageLightbox({
                   opacity: itemIndex === current ? 1 : 0.6,
                 }}
               >
-                <Box
-                  component="img"
+                <AppImage
                   src={imageThumb(item.url, 112)}
-                  alt=""
-                  loading="lazy"
-                  sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  lazy
+                  sx={{ width: '100%', height: '100%', objectFit: 'cover', color: 'rgba(255,255,255,0.7)' }}
                 />
               </ButtonBase>
             ))}
@@ -258,11 +255,9 @@ export function ZoomThumb({
         ...sx,
       }}
     >
-      <Box
-        component="img"
+      <AppImage
         src={imageThumb(url, size * 2)}
-        alt=""
-        loading="lazy"
+        lazy
         sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
       />
       {more > 0 ? (

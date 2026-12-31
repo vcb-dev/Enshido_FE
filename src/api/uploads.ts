@@ -103,7 +103,10 @@ async function uploadToCloudinary(
 const CLOUDINARY_MARKER = '/image/upload/'
 const R2_ORIGINAL = /\/r2\/(\d{4}\/\d{2}\/[0-9a-f-]{36})\/original\.[a-z]+$/
 
-/** Bucket R2 để riêng tư nên ảnh xem qua backend; `null` khi không phải ảnh trên R2. */
+/**
+ * Bucket R2 để riêng tư nên web gọi địa chỉ cố định của backend, backend kiểm tra đăng nhập rồi
+ * chuyển hướng sang link tạm. `null` khi không phải ảnh trên R2.
+ */
 function r2Variant(url: string, file: 'w320.jpg' | 'w1600.jpg') {
   const folder = R2_ORIGINAL.exec(url)?.[1]
   return folder ? `${API_BASE}/uploads/images/${folder}/${file}` : null
@@ -127,4 +130,32 @@ export function imageThumb(url: string, width: number, height = width) {
 /** Ảnh vừa khung, giữ tỉ lệ — dùng cho phiếu in và xem ảnh lớn. */
 export function imageFit(url: string, width: number) {
   return r2Variant(url, 'w1600.jpg') ?? cloudinaryTransform(url, `c_limit,w_${width},q_auto,f_auto`)
+}
+
+/** Một bảng hỏng hàng chục ảnh cùng lúc thì chỉ hỏi phiên một lần trong khoảng này. */
+const SESSION_CHECK_MS = 10_000
+let sessionCheck: { at: number; ok: Promise<boolean> } | null = null
+
+function sessionAlive() {
+  if (!sessionCheck || Date.now() - sessionCheck.at > SESSION_CHECK_MS) {
+    sessionCheck = {
+      at: Date.now(),
+      // apiFetch tự gia hạn phiên khi gặp 401.
+      ok: apiFetch('/auth/me').then(
+        () => true,
+        () => false,
+      ),
+    }
+  }
+  return sessionCheck.ok
+}
+
+/**
+ * Địa chỉ để thử lại một ảnh vừa tải lỗi, sau khi đã bảo đảm phiên đăng nhập còn hạn. `null` khi
+ * thử lại cũng vô ích: ảnh không đi qua backend, hoặc phiên đã hết hẳn.
+ */
+export async function imageRetryUrl(src: string) {
+  if (!src.startsWith(`${API_BASE}/uploads/images/`)) return null
+  // Đổi địa chỉ để trình duyệt không dùng lại kết quả lỗi vừa rồi.
+  return (await sessionAlive()) ? `${src}?retry=1` : null
 }

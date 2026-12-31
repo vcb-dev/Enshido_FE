@@ -3,6 +3,7 @@ import { Autocomplete, Box, Stack, TextField, Typography, createFilterOptions } 
 import { formatQty } from '../api/inventory'
 import type { BtpOption } from '../api/productionOrders'
 import { imageThumb } from '../api/uploads'
+import { AppImage } from '../components/AppImage'
 
 type PickerItem = {
   id: string
@@ -137,7 +138,7 @@ function Thumb({ url }: { url: string | null }) {
     border: '1px solid #ded3c3',
   }
   if (!url) return <Box sx={{ ...sx, bgcolor: 'action.hover' }} />
-  return <Box component="img" src={imageThumb(url, 80)} alt="" loading="lazy" sx={{ ...sx, objectFit: 'cover' }} />
+  return <AppImage src={imageThumb(url, 80)} lazy sx={{ ...sx, objectFit: 'cover' }} />
 }
 
 function btpLabel(item: { sku: string | null; name: string }) {

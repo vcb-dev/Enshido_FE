@@ -16,6 +16,7 @@ import { formatCt, formatQty } from '../api/inventory'
 import { variantForSize, variantLabel } from '../intake/model3dVariants'
 import { PrintSheetSkeleton } from '../components/ui'
 import { imageFit } from '../api/uploads'
+import { AppImage } from '../components/AppImage'
 import {
   formatDateTime,
   otherRequirementsOf,
@@ -610,11 +611,10 @@ function Ticket({
                 }}
               >
                 {images.map((image) => (
-                  <Box
+                  <AppImage
                     key={image.id}
-                    component="img"
                     src={imageFit(image.url, 900)}
-                    alt=""
+                    message
                     sx={{
                       width: images.length > 1 ? 'calc(50% - 0.75mm)' : '100%',
                       height: '100%',

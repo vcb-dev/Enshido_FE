@@ -26,6 +26,7 @@ import {
   type StockRow,
 } from '../api/inventory'
 import { imageFit, imageThumb } from '../api/uploads'
+import { AppImage } from '../components/AppImage'
 import { DETAIL_GRID, DetailFact, DetailSection } from './detailView'
 import { StockFigureGrid } from './StockFigureGrid'
 import type { StockProfile } from './catalog'
@@ -191,11 +192,9 @@ function ImageThumbs({ images }: { images: MaterialImage[] }) {
               cursor: 'zoom-in',
             }}
           >
-            <Box
-              component="img"
+            <AppImage
               src={imageThumb(image.url, 144)}
-              alt=""
-              loading="lazy"
+              lazy
               sx={{
                 width: '100%',
                 height: '100%',
@@ -230,11 +229,11 @@ function ImageThumbs({ images }: { images: MaterialImage[] }) {
           <CloseIcon />
         </IconButton>
         {preview ? (
-          <Box
-            component="img"
+          <AppImage
             src={imageFit(preview.url, 1400)}
             alt="Xem trước ảnh"
-            sx={{ display: 'block', width: '100%', maxHeight: '86vh', objectFit: 'contain', bgcolor: '#111' }}
+            message
+            sx={{ display: 'block', width: '100%', maxHeight: '86vh', objectFit: 'contain', bgcolor: '#111', color: '#fff' }}
           />
         ) : null}
       </Dialog>

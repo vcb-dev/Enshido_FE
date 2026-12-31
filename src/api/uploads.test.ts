@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { archiveScale, largeScale, thumbScale } from './imageResize'
-import { imageFit, imageThumb } from './uploads'
+import { imageFit, imageRetryUrl, imageThumb } from './uploads'
 
 const ID = '2026/12/0b6f3c1e-7a52-4f0e-9d3a-1c2b3d4e5f60'
 const FOLDER = `https://acc.r2.cloudflarestorage.com/enshido/r2/${ID}`
@@ -36,5 +36,35 @@ describe('cỡ ảnh lúc tải lên', () => {
     expect(thumbScale(200, 4000)).toBe(1)
     expect(archiveScale(4000, 6000)).toBe(0.5)
     expect(archiveScale(2000, 1000)).toBe(1)
+  })
+})
+
+describe('tải lại ảnh lỗi do hết phiên', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  const stub = (status: number) => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status })))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('document', { cookie: '' })
+    return fetchMock
+  }
+
+  it('còn phiên thì cho địa chỉ thử lại, nhiều ảnh lỗi cùng lúc chỉ hỏi phiên một lần', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T01:00:00Z') })
+    const fetchMock = stub(200)
+    const urls = await Promise.all([1, 2, 3].map(() => imageRetryUrl(`${VIEW}/w320.jpg`)))
+    expect(urls).toEqual(Array(3).fill(`${VIEW}/w320.jpg?retry=1`))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('hết hẳn phiên thì thôi, ảnh Cloudinary thì không hỏi phiên', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T02:00:00Z') })
+    const fetchMock = stub(401)
+    expect(await imageRetryUrl(CLOUD)).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(await imageRetryUrl(`${VIEW}/w320.jpg`)).toBeNull()
   })
 })
