@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { largeScale, thumbScale } from './imageResize'
+import { archiveScale, largeScale, thumbScale } from './imageResize'
 import { imageFit, imageThumb } from './uploads'
 
-const FOLDER = 'https://img.example.com/r2/2026/12/0b6f3c1e-7a52-4f0e-9d3a-1c2b3d4e5f60'
+const ID = '2026/12/0b6f3c1e-7a52-4f0e-9d3a-1c2b3d4e5f60'
+const FOLDER = `https://acc.r2.cloudflarestorage.com/enshido/r2/${ID}`
+const VIEW = `/api/uploads/images/${ID}`
 const CLOUD = 'https://res.cloudinary.com/demo/image/upload/v1/enshido/a.jpg'
 
 describe('địa chỉ ảnh thu nhỏ', () => {
-  it('ảnh R2 trỏ sang bản nhỏ / bản lớn có sẵn', () => {
-    expect(imageThumb(`${FOLDER}/original.png`, 144)).toBe(`${FOLDER}/w320.jpg`)
-    expect(imageThumb(`${FOLDER}/original.heic`, 600)).toBe(`${FOLDER}/w1600.jpg`)
-    expect(imageFit(`${FOLDER}/original.jpg`, 900)).toBe(`${FOLDER}/w1600.jpg`)
+  it('ảnh R2 xem qua backend bằng bản nhỏ / bản lớn có sẵn', () => {
+    expect(imageThumb(`${FOLDER}/original.png`, 144)).toBe(`${VIEW}/w320.jpg`)
+    expect(imageThumb(`${FOLDER}/original.heic`, 600)).toBe(`${VIEW}/w1600.jpg`)
+    expect(imageFit(`${FOLDER}/original.jpg`, 900)).toBe(`${VIEW}/w1600.jpg`)
   })
 
   it('ảnh cũ trên Cloudinary vẫn đổi cỡ theo địa chỉ như trước', () => {
@@ -32,5 +34,7 @@ describe('cỡ ảnh lúc tải lên', () => {
     expect(largeScale(3200)).toBe(0.5)
     expect(thumbScale(640, 4000)).toBe(0.5)
     expect(thumbScale(200, 4000)).toBe(1)
+    expect(archiveScale(4000, 6000)).toBe(0.5)
+    expect(archiveScale(2000, 1000)).toBe(1)
   })
 })

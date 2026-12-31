@@ -1,7 +1,7 @@
 import type { StageCode } from './productionOrders'
 import { reportNetworkFailure } from '../auth/connectivity'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
+export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
 export type RoleCode = 'ADMIN' | 'USER' | 'WORKER'
 
@@ -96,6 +96,14 @@ async function tryRefresh(): Promise<boolean> {
   return res.ok
 }
 
+/** Nhiều request cùng hết phiên thì chỉ làm mới một lần. */
+function refreshOnce() {
+  refreshPromise ??= tryRefresh().finally(() => {
+    refreshPromise = null
+  })
+  return refreshPromise
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -121,11 +129,7 @@ export async function apiFetch<T>(
       path !== '/auth/login' &&
       path !== '/auth/refresh'
     ) {
-      refreshPromise ??= tryRefresh().finally(() => {
-        refreshPromise = null
-      })
-      const ok = await refreshPromise
-      if (ok) return apiFetch<T>(path, options, false)
+      if (await refreshOnce()) return apiFetch<T>(path, options, false)
     }
 
     if (!res.ok) {
@@ -146,6 +150,52 @@ export async function apiFetch<T>(
     }
     throw error
   }
+}
+
+/** Lỗi do máy chủ trả về khi tải file, kèm mã HTTP để nơi gọi biết đường lùi. */
+export class UploadError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'UploadError'
+    this.status = status
+  }
+}
+
+/** Gửi file lên backend. Dùng XHR vì fetch không báo được tiến độ upload. */
+export async function apiUpload<T>(
+  path: string,
+  form: FormData,
+  onProgress?: (percent: number) => void,
+  retry = true,
+): Promise<T> {
+  const { status, text } = await sendForm(`${API_BASE}${path}`, form, onProgress, withCsrf())
+  if (status === 401 && retry && (await refreshOnce())) {
+    return apiUpload<T>(path, form, onProgress, false)
+  }
+  if (status < 200 || status >= 300) {
+    throw new UploadError(status, await parseError(new Response(text, { status })))
+  }
+  return JSON.parse(text) as T
+}
+
+export function sendForm(
+  url: string,
+  form: FormData,
+  onProgress?: (percent: number) => void,
+  headers?: Headers,
+) {
+  return new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', url)
+    headers?.forEach((value, name) => xhr.setRequestHeader(name, value))
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100))
+    }
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText })
+    xhr.onerror = () => reject(new Error('Mất kết nối khi upload ảnh'))
+    xhr.send(form)
+  })
 }
 
 export async function loginApi(username: string, password: string) {

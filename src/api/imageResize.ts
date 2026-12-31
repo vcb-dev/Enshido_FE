@@ -1,9 +1,21 @@
-export type ResizedImage = { width: number; height: number; large: Blob; thumb: Blob }
+export type ResizedImage = {
+  width: number
+  height: number
+  original: Blob
+  large: Blob
+  thumb: Blob
+}
 
 /** Bản xem lớn rộng tối đa 1600px, bằng cỡ hộp xem ảnh. */
 const LARGE_WIDTH = 1600
 /** Bản nhỏ có cạnh ngắn 320px để lấp kín ô vuông trên bảng mà không vỡ. */
 const THUMB_SHORT_SIDE = 320
+/**
+ * Ảnh đi qua Vercel tới backend nên giữ mỗi lượt gửi dưới khoảng 4MB. Ảnh gốc nặng hơn mức này được
+ * lưu bằng bản JPEG cạnh dài 3000px, vẫn gần gấp đôi cỡ lớn nhất mà hệ thống hiện ra.
+ */
+const MAX_ORIGINAL_BYTES = 3 * 1024 * 1024
+const ARCHIVE_LONG_SIDE = 3000
 
 export function largeScale(width: number) {
   return Math.min(1, LARGE_WIDTH / width)
@@ -11,6 +23,10 @@ export function largeScale(width: number) {
 
 export function thumbScale(width: number, height: number) {
   return Math.min(1, THUMB_SHORT_SIDE / Math.min(width, height))
+}
+
+export function archiveScale(width: number, height: number) {
+  return Math.min(1, ARCHIVE_LONG_SIDE / Math.max(width, height))
 }
 
 /** Tạo bản xem lớn và bản nhỏ (JPEG, đã xoay đúng chiều). Trả `null` khi trình duyệt không đọc được ảnh. */
@@ -25,7 +41,11 @@ export async function resizeForUpload(file: Blob): Promise<ResizedImage | null> 
     const { width, height } = bitmap
     const large = await render(bitmap, largeScale(width), 0.85)
     const thumb = await render(bitmap, thumbScale(width, height), 0.8)
-    return large && thumb ? { width, height, large, thumb } : null
+    const original =
+      file.size <= MAX_ORIGINAL_BYTES
+        ? file
+        : await render(bitmap, archiveScale(width, height), 0.85)
+    return original && large && thumb ? { width, height, original, large, thumb } : null
   } finally {
     bitmap.close()
   }
