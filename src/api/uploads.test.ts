@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { largeScale, thumbScale } from './imageResize'
+import { imageFit, imageThumb } from './uploads'
+
+const FOLDER = 'https://img.example.com/r2/2026/12/0b6f3c1e-7a52-4f0e-9d3a-1c2b3d4e5f60'
+const CLOUD = 'https://res.cloudinary.com/demo/image/upload/v1/enshido/a.jpg'
+
+describe('địa chỉ ảnh thu nhỏ', () => {
+  it('ảnh R2 trỏ sang bản nhỏ / bản lớn có sẵn', () => {
+    expect(imageThumb(`${FOLDER}/original.png`, 144)).toBe(`${FOLDER}/w320.jpg`)
+    expect(imageThumb(`${FOLDER}/original.heic`, 600)).toBe(`${FOLDER}/w1600.jpg`)
+    expect(imageFit(`${FOLDER}/original.jpg`, 900)).toBe(`${FOLDER}/w1600.jpg`)
+  })
+
+  it('ảnh cũ trên Cloudinary vẫn đổi cỡ theo địa chỉ như trước', () => {
+    expect(imageThumb(CLOUD, 80)).toBe(
+      'https://res.cloudinary.com/demo/image/upload/c_fill,w_80,h_80,q_auto,f_auto/v1/enshido/a.jpg',
+    )
+    expect(imageFit(CLOUD, 900)).toBe(
+      'https://res.cloudinary.com/demo/image/upload/c_limit,w_900,q_auto,f_auto/v1/enshido/a.jpg',
+    )
+  })
+
+  it('địa chỉ lạ giữ nguyên', () => {
+    expect(imageThumb('blob:abc', 80)).toBe('blob:abc')
+  })
+})
+
+describe('cỡ ảnh lúc tải lên', () => {
+  it('không phóng to ảnh nhỏ, bản nhỏ tính theo cạnh ngắn', () => {
+    expect(largeScale(800)).toBe(1)
+    expect(largeScale(3200)).toBe(0.5)
+    expect(thumbScale(640, 4000)).toBe(0.5)
+    expect(thumbScale(200, 4000)).toBe(1)
+  })
+})

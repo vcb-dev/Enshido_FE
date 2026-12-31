@@ -15,7 +15,7 @@ import {
 import { formatCt, formatQty } from '../api/inventory'
 import { variantForSize, variantLabel } from '../intake/model3dVariants'
 import { PrintSheetSkeleton } from '../components/ui'
-import { cloudinaryFit } from '../api/uploads'
+import { imageFit } from '../api/uploads'
 import {
   formatDateTime,
   otherRequirementsOf,
@@ -613,7 +613,7 @@ function Ticket({
                   <Box
                     key={image.id}
                     component="img"
-                    src={cloudinaryFit(image.url, 900)}
+                    src={imageFit(image.url, 900)}
                     alt=""
                     sx={{
                       width: images.length > 1 ? 'calc(50% - 0.75mm)' : '100%',

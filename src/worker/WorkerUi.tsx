@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Box, Chip, Paper, Stack, Typography, type SxProps, type Theme } from '@mui/material'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
-import { cloudinaryThumb } from '../api/uploads'
+import { imageThumb } from '../api/uploads'
 import type { StageCode } from '../api/productionOrders'
 import { STAGE_LABEL, STAGES } from '../orders/catalog'
 
@@ -60,7 +60,7 @@ export function TicketThumb({ url, size = 64 }: { url: string | null | undefined
       {url ? (
         <Box
           component="img"
-          src={cloudinaryThumb(url, size * 2)}
+          src={imageThumb(url, size * 2)}
           alt=""
           loading="lazy"
           sx={{ width: '100%', height: '100%', objectFit: 'cover' }}

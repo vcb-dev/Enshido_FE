@@ -25,7 +25,7 @@ import {
   type MaterialImage,
   type StockRow,
 } from '../api/inventory'
-import { cloudinaryFit, cloudinaryThumb } from '../api/uploads'
+import { imageFit, imageThumb } from '../api/uploads'
 import { DETAIL_GRID, DetailFact, DetailSection } from './detailView'
 import { StockFigureGrid } from './StockFigureGrid'
 import type { StockProfile } from './catalog'
@@ -193,7 +193,7 @@ function ImageThumbs({ images }: { images: MaterialImage[] }) {
           >
             <Box
               component="img"
-              src={cloudinaryThumb(image.url, 144)}
+              src={imageThumb(image.url, 144)}
               alt=""
               loading="lazy"
               sx={{
@@ -232,7 +232,7 @@ function ImageThumbs({ images }: { images: MaterialImage[] }) {
         {preview ? (
           <Box
             component="img"
-            src={cloudinaryFit(preview.url, 1400)}
+            src={imageFit(preview.url, 1400)}
             alt="Xem trước ảnh"
             sx={{ display: 'block', width: '100%', maxHeight: '86vh', objectFit: 'contain', bgcolor: '#111' }}
           />

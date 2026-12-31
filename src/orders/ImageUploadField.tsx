@@ -12,7 +12,7 @@ import AddIcon from '@mui/icons-material/Add'
 import CloseIcon from '@mui/icons-material/Close'
 import { toast } from 'sonner'
 import type { OrderImage, ProductionImageKind } from '../api/productionOrders'
-import { uploadImageToCloudinary } from '../api/uploads'
+import { uploadImage } from '../api/uploads'
 import { ImageLightbox, ZoomThumb } from '../components/ImageLightbox'
 
 type Pending = { key: string; name: string; progress: number }
@@ -38,7 +38,7 @@ function filesFromClipboard(data: DataTransfer): FileList | null {
 }
 
 /**
- * Chọn nhiều ảnh, upload ngay lên Cloudinary và trả về danh sách ảnh đã lên.
+ * Chọn nhiều ảnh, upload ngay lên kho ảnh và trả về danh sách ảnh đã lên.
  * Báo `onUploadingChange` để form khoá nút Lưu khi còn ảnh đang upload.
  */
 export function ImageUploadField({
@@ -82,7 +82,7 @@ export function ImageUploadField({
     await Promise.all(
       batch.map(async ({ file, key }) => {
         try {
-          const image = await uploadImageToCloudinary(file, kind, (progress) =>
+          const image = await uploadImage(file, kind, (progress) =>
             setPending((prev) => prev.map((item) => (item.key === key ? { ...item, progress } : item))),
           )
           latest.current = [...latest.current, image]
